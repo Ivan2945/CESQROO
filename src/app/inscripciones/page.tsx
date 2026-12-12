@@ -122,6 +122,14 @@ export default async function InscripcionesLanding() {
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-600 dark:text-blue-400">{seriesName ?? "CESQROO"}</p>
         <h1 className="mt-2 text-3xl font-bold text-slate-900 dark:text-white sm:text-4xl">Inscripciones a Concursos</h1>
         <p className="mt-2 text-slate-600 dark:text-slate-300">Seleccione un evento para inscribir a los jinetes de su club.</p>
+        {(!seriesName || /cesqroo/i.test(seriesName)) && (
+          <Link
+            href="/reglamento"
+            className="mt-4 inline-flex items-center gap-2 rounded-full border border-emerald-300 bg-emerald-50 px-4 py-1.5 text-sm font-semibold text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-950"
+          >
+            ¿Dudas del reglamento? Pregúntale al asistente →
+          </Link>
+        )}
       </header>
 
       <section>

@@ -1,4 +1,5 @@
 "use client";
+import { eventPath } from "@/lib/events/slug";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -104,7 +105,7 @@ export default function LiveEventClient({ slug }: { slug: string }) {
       ) : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {shown.map((c) => (
-            <Link key={c.height} href={`/resultados/${slug}/clase?height=${encodeURIComponent(c.height)}&day=${encodeURIComponent(c.day)}`}
+            <Link key={c.height} href={`${eventPath(slug, "resultados")}/clase?height=${encodeURIComponent(c.height)}&day=${encodeURIComponent(c.day)}`}
               className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-blue-400 hover:shadow dark:border-slate-700 dark:bg-slate-900">
               <div>
                 <div className="text-lg font-bold text-slate-900 dark:text-white">{c.height}</div>

@@ -1,3 +1,4 @@
+import { eventPath } from "@/lib/events/slug";
 import Link from "next/link";
 import { requireClubAdmin } from "@/lib/auth/requireClubAdmin";
 import { supabaseAdmin } from "@/lib/supabase/admin";
@@ -51,7 +52,7 @@ export default async function ClubInscripcionesPage() {
                 <CountPills counts={counts.get(ev.id) ?? EMPTY_COUNTS} size="md" />
                 {ev.is_open && (
                   <Link
-                    href={`/signup/${ev.slug}`}
+                    href={eventPath(ev.slug)}
                     className="text-sm font-semibold text-blue-600 dark:text-blue-400"
                   >
                     Inscribir →

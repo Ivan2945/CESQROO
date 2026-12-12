@@ -1,4 +1,5 @@
 "use client";
+import { eventPath } from "@/lib/events/slug";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -77,7 +78,7 @@ export default function LiveClassClient({ slug, height, day }: { slug: string; h
 
   return (
     <div className="mx-auto max-w-3xl px-1 py-2">
-      <Link href={`/resultados/${slug}`} className="text-sm font-semibold text-blue-600 dark:text-blue-400">← Todas las clases</Link>
+      <Link href={eventPath(slug, "resultados")} className="text-sm font-semibold text-blue-600 dark:text-blue-400">← Todas las clases</Link>
 
       <header className="mt-2 mb-5">
         <div className="flex flex-wrap items-center gap-3">

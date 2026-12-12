@@ -1,4 +1,6 @@
 "use client";
+import { eventYear, parseEventSlug, slugPart } from "@/lib/events/slug";
+import { eventPath } from "@/lib/events/slug";
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -101,10 +103,11 @@ export default function ConfigEditor({
   initialConfig: EventConfig;
   initialSeriesId: string | null;
   regions: { id: string; name: string }[];
-  series: { id: string; name: string; region_id: string }[];
+  series: { id: string; name: string; region_id: string; slug?: string | null }[];
 }) {
   const router = useRouter();
   const [name, setName] = useState(initialName);
+  const [slugShow, setSlugShow] = useState(parseEventSlug(eventSlug)?.show ?? eventSlug);
   const [isOpen, setIsOpen] = useState(initialIsOpen);
   const [saturdayDate, setSaturdayDate] = useState(initialSaturdayDate ?? "");
   const [sundayDate, setSundayDate] = useState(initialSundayDate ?? "");
@@ -148,6 +151,9 @@ export default function ConfigEditor({
   const initialRegionId = initialSeriesId ? series.find((s) => s.id === initialSeriesId)?.region_id ?? "" : "";
   const [regionId, setRegionId] = useState(initialRegionId);
   const [seriesId, setSeriesId] = useState(initialSeriesId ?? "");
+  const seriesSlug = series.find((x) => x.id === seriesId)?.slug ?? null;
+  const urlYear = eventYear(saturdayDate, sundayDate);
+  const urlPrefix = seriesSlug && urlYear ? `/${seriesSlug}/${urlYear}/` : null;
   const seriesInRegion = series.filter((s) => s.region_id === regionId);
   function onRegionChange(id: string) {
     setRegionId(id);
@@ -437,6 +443,7 @@ export default function ConfigEditor({
       sundayDate: sundayDate || null,
       pdfLogo: pdfLogo || null,
       seriesId: seriesId || null,
+      slugShow,
       config,
     });
     setSaving(false);
@@ -457,7 +464,7 @@ export default function ConfigEditor({
         <h2 className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">Configuración del evento</h2>
         <p className="text-sm text-slate-500 dark:text-slate-400">
           Define qué campos y opciones aparecen en la hoja de inscripción pública.{" "}
-          <span className="font-mono">/signup/{eventSlug}</span>
+          <span className="font-mono">{eventPath(eventSlug)}</span>
         </p>
       </div>
 
@@ -508,6 +515,24 @@ export default function ConfigEditor({
         <p className="mt-2 text-xs text-slate-500">
           Las fechas se muestran en la página pública de inscripciones. Déjelas en blanco si aún no las define.
         </p>
+        <div className="mt-4">
+          <label className="mb-1.5 block text-sm font-semibold text-slate-700">URL del concurso</label>
+          <div className="flex items-center gap-1">
+            {urlPrefix && <span className="font-mono text-sm text-slate-500">{urlPrefix}</span>}
+            <input
+              className={input + " flex-1 font-mono"}
+              value={slugShow}
+              onChange={(e) => setSlugShow(e.target.value)}
+              placeholder="fecha-1"
+            />
+          </div>
+          <p className="mt-1 text-xs text-slate-500">
+            {urlPrefix
+              ? `Quedará como ${urlPrefix}${slugPart(slugShow) || "…"}`
+              : "Asigna circuito y fecha de inicio para usar /circuito/año/concurso."}{" "}
+            Cambiarla rompe los enlaces que ya se hayan compartido.
+          </p>
+        </div>
       </section>
 
       {/* Region + circuit assignment */}

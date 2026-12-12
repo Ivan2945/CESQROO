@@ -24,7 +24,7 @@ export default async function EventConfigPage({
   // multi-circuit migration runs — fall back to empty (pickers hide themselves).
   const [{ data: regions }, { data: series }] = await Promise.all([
     supabaseAdmin.from("regions").select("id, name").order("name"),
-    supabaseAdmin.from("series").select("id, name, region_id").order("name"),
+    supabaseAdmin.from("series").select("id, name, region_id, slug").order("name"),
   ]);
 
   return (

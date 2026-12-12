@@ -1,3 +1,4 @@
+import { eventPath } from "@/lib/events/slug";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireClubAdmin } from "@/lib/auth/requireClubAdmin";
@@ -134,7 +135,7 @@ export async function EventDetail({ id, view }: { id: string; view: "club" | "sh
             <Link href={`/admin/events/${event.id}/import`} className="text-sm font-semibold text-blue-600">
               Importar
             </Link>
-            <Link href={`/signup/${event.slug}/extemporaneo`} className="text-sm font-semibold text-amber-600">
+            <Link href={`${eventPath(event.slug)}/extemporaneo`} className="text-sm font-semibold text-amber-600">
               Inscripciones/Cancelaciones (Día en Curso)
             </Link>
             <a href={`/api/events/${event.slug}/billing-pdf`} className="text-sm font-semibold text-emerald-600">
@@ -149,7 +150,7 @@ export async function EventDetail({ id, view }: { id: string; view: "club" | "sh
             <Link href={`/admin/events/${event.id}/stats`} className="text-sm font-semibold text-slate-700 dark:text-slate-300">
               Show Stats
             </Link>
-            <a href={`/resultados/${event.slug}`} target="_blank" className="text-sm font-semibold text-emerald-600">
+            <a href={eventPath(event.slug, "resultados")} target="_blank" className="text-sm font-semibold text-emerald-600">
               Resultados en vivo ↗
             </a>
             <MergeDuplicatesButton eventId={event.id} />
@@ -179,7 +180,7 @@ export async function EventDetail({ id, view }: { id: string; view: "club" | "sh
       <div className="mb-5 flex flex-wrap items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
         <span>{(submissions ?? []).length} club(es)</span>
         <CountPills counts={totalCounts} />
-        <span className="font-mono">/signup/{event.slug}</span>
+        <span className="font-mono">{eventPath(event.slug)}</span>
       </div>
 
       {(submissions ?? []).length === 0 ? (

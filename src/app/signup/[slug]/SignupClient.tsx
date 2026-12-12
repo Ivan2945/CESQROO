@@ -1,4 +1,5 @@
 "use client";
+import { eventPath } from "@/lib/events/slug";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -339,10 +340,10 @@ export default function SignupClient({ slug, extemp = false }: { slug: string; e
         </p>
         {!extemp && (
           <p className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm">
-            <a href={`/signup/${slug}/editar`} className="font-semibold text-blue-600 dark:text-blue-400">
+            <a href={`${eventPath(slug)}/editar`} className="font-semibold text-blue-600 dark:text-blue-400">
               ¿Ya te inscribiste? Editar tu inscripción →
             </a>
-            <a href={`/signup/${slug}/extemporaneo`} className="font-semibold text-amber-600">
+            <a href={`${eventPath(slug)}/extemporaneo`} className="font-semibold text-amber-600">
               Inscripciones/Cancelaciones (Día en Curso) →
             </a>
           </p>

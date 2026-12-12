@@ -1,5 +1,6 @@
 "use server";
 
+import { composeEventSlug, eventPath, eventYear, slugPart } from "@/lib/events/slug";
 import { revalidatePath } from "next/cache";
 import { supabaseServer } from "@/lib/supabaseServer";
 import { supabaseAdmin } from "@/lib/supabase/admin";
@@ -25,6 +26,7 @@ export async function saveEventConfigAction(
     sundayDate: string | null;
     pdfLogo: string | null;
     seriesId?: string | null;
+    slugShow?: string;
     config: EventConfig;
   }
 ): Promise<ActionResult<void>> {
@@ -40,9 +42,22 @@ export async function saveEventConfigAction(
   if (config.sections.length === 0) return { ok: false, message: "Agregue al menos una sección." };
   if (config.days.length === 0) return { ok: false, message: "Agregue al menos un día." };
 
+  let slug: string | undefined;
+  const show = slugPart(payload.slugShow ?? "");
+  if (show) {
+    const seriesId = payload.seriesId ?? null;
+    const { data: ser } = seriesId
+      ? await supabaseAdmin.from("series").select("slug").eq("id", seriesId).maybeSingle()
+      : { data: null };
+    slug = composeEventSlug((ser?.slug as string | undefined) ?? null, eventYear(payload.saturdayDate, payload.sundayDate), show);
+    const { data: clash } = await supabaseAdmin.from("events").select("id").eq("slug", slug).neq("id", eventId).maybeSingle();
+    if (clash) return { ok: false, message: `La URL ${eventPath(slug)} ya la usa otro evento.` };
+  }
+
   const { error } = await supabaseAdmin
     .from("events")
     .update({
+      ...(slug ? { slug } : {}),
       name,
       is_open: payload.isOpen,
       saturday_date: payload.saturdayDate || null,

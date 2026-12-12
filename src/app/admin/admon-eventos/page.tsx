@@ -1,3 +1,4 @@
+import { eventPath } from "@/lib/events/slug";
 import Link from "next/link";
 import { requireClubAdmin } from "@/lib/auth/requireClubAdmin";
 import { showAdminEventIds } from "@/lib/auth/eventAccess";
@@ -47,7 +48,7 @@ export default async function AdmonEventosPage() {
                   {ev.name}
                 </Link>
                 <div className="text-xs text-slate-500 dark:text-slate-400">
-                  /signup/{ev.slug} · {ev.is_open ? "Abierto" : "Cerrado"}
+                  {eventPath(ev.slug)} · {ev.is_open ? "Abierto" : "Cerrado"}
                 </div>
               </div>
               <CountPills counts={counts.get(ev.id) ?? EMPTY_COUNTS} size="md" />

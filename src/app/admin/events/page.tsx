@@ -1,3 +1,4 @@
+import { eventPath } from "@/lib/events/slug";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentApp } from "@/lib/apps/home";
@@ -61,7 +62,7 @@ export default async function AdminEventsPage() {
                   {ev.name}
                 </Link>
                 <div className="text-xs text-slate-500">
-                  /signup/{ev.slug} · {ev.is_open ? "Abierto" : "Cerrado"}
+                  {eventPath(ev.slug)} · {ev.is_open ? "Abierto" : "Cerrado"}
                 </div>
               </div>
               <div className="flex items-center gap-3">

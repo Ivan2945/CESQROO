@@ -1,4 +1,5 @@
 "use client";
+import { eventPath } from "@/lib/events/slug";
 
 import { useEffect, useMemo, useState } from "react";
 import { normalizeConfig, selectableSectionsUnion, daysOfferingSection } from "@/lib/events/config";
@@ -246,7 +247,7 @@ export default function EditClient({ slug }: { slug: string }) {
             : `Editando las inscripciones de ${clubName}.`}
         </p>
         <p className="mt-2 text-sm">
-          <a href={`/signup/${slug}`} className="font-semibold text-blue-600 dark:text-blue-400">
+          <a href={eventPath(slug)} className="font-semibold text-blue-600 dark:text-blue-400">
             ← Volver a inscribir
           </a>
         </p>

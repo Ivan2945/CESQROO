@@ -55,11 +55,7 @@ export default function SetPasswordPage() {
       return;
     }
     await supabase.auth.refreshSession();
-    const home = await homePathAction();
-    setLoading(false);
-    if (/^https?:/.test(home)) return window.location.assign(home);
-    router.replace(home);
-    router.refresh();
+    window.location.assign(await homePathAction());
   }
 
   if (!ready) {

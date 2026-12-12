@@ -1,12 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseBrowser";
 import { homePathAction } from "@/app/actions/home";
 
 export default function LoginPage() {
-  const router = useRouter();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -18,11 +16,9 @@ export default function LoginPage() {
     (async () => {
       const { data } = await supabase.auth.getSession();
       if (!data.session) return;
-      const home = await homePathAction();
-      if (/^https?:/.test(home)) return window.location.assign(home);
-      router.replace(home);
+      window.location.assign(await homePathAction());
     })();
-  }, [router]);
+  }, []);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -40,14 +36,7 @@ export default function LoginPage() {
       return;
     }
 
-    const home = await homePathAction();
-    setLoading(false);
-    if (/^https?:/.test(home)) {
-      window.location.assign(home);
-      return;
-    }
-    router.replace(home);
-    router.refresh();
+    window.location.assign(await homePathAction());
   }
 
   return (

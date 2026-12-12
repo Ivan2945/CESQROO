@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { supabaseServer } from "@/lib/supabaseServer";
 import ClientNav from "./ClientNav";
+import AppNav from "./AppNav";
+import { currentApp } from "@/lib/apps/home";
+import { hrefFor } from "@/lib/apps/hosts";
 import { signOutAction } from "@/app/actions/signout";
 import { showAdminEventIds } from "@/lib/auth/eventAccess";
 
@@ -63,35 +66,42 @@ export default async function AppHeader() {
 
   const isShowAdmin = !isAdmin && profile?.role === "club_admin" && (await showAdminEventIds(user.id)).length > 0;
 
-  const adminItems = [
-    { href: "/admin", label: "Inicio" },
-    { href: "/admin/events", label: "Eventos" },
-    { href: "/admin/clubs", label: "Clubs" },
-    { href: "/admin/payments", label: "Pagos" },
-    { href: "/club/membresias", label: "Membresías" },
-    { href: "/admin/users", label: "Usuarios" },
-    { href: "/admin/show-riders", label: "Combinar jinetes" },
-    { href: "/admin/show-horses", label: "Combinar caballos" },
-    { href: "/admin/show-clubs", label: "Combinar clubs" },
-    { href: "/club/riders", label: "Jinetes" },
-    { href: "/club/horses", label: "Caballos" },
-    { href: "/club/tests", label: "Coggins" },
-    { href: "/inscripciones", label: "Inscripciones / Resultados ↗" },
-  ];
+  const app = await currentApp();
+  const toShows = (path: string) => hrefFor(app, "shows", path);
+  const toClub = (path: string) => hrefFor(app, "club", path);
 
   const clubItems = [
-    { href: "/club", label: "Club" },
+    { href: "/club", label: isAdmin ? "Inicio" : "Club" },
+    ...(isAdmin ? [{ href: "/club/clubs", label: "Clubs" }] : []),
     { href: "/club/riders", label: "Jinetes" },
     { href: "/club/horses", label: "Caballos" },
     { href: "/club/tests", label: "Coggins" },
     { href: "/club/membresias", label: "Membresías" },
     { href: "/club/payments", label: "Pagos" },
-    { href: "/admin/events", label: "Eventos" },
-    ...(isShowAdmin ? [{ href: "/admin/admon-eventos", label: "Admon Eventos" }] : []),
-    { href: "/inscripciones", label: "Inscripciones / Resultados ↗" },
+    { href: "/club/inscripciones", label: "Inscripciones" },
+    ...(isAdmin ? [{ href: toShows("/admin/events"), label: "Shows ↗" }] : []),
+    ...(isShowAdmin ? [{ href: toShows("/admin/admon-eventos"), label: "Admon Eventos ↗" }] : []),
   ];
 
-  const items = isAdmin ? adminItems : clubItems;
+  const showItems = isAdmin
+    ? [
+        { href: "/admin/events", label: "Eventos" },
+        { href: "/admin/users", label: "Usuarios" },
+        { href: "/admin/show-riders", label: "Combinar jinetes" },
+        { href: "/admin/show-horses", label: "Combinar caballos" },
+        { href: "/admin/show-clubs", label: "Combinar clubs" },
+        { href: "/inscripciones", label: "Inscripciones / Resultados ↗" },
+        { href: toClub("/club"), label: "Club ↗" },
+      ]
+    : isShowAdmin
+      ? [
+          { href: "/admin/admon-eventos", label: "Admon Eventos" },
+          { href: toClub("/club"), label: "Club ↗" },
+        ]
+      : [];
+
+  const homeHref = app === "club" ? "/club" : app === "shows" ? (isAdmin ? "/admin/events" : "/admin/admon-eventos") : isAdmin ? "/admin" : "/club";
+  const brand = app === "club" ? "CESQROO Club" : app === "shows" ? "Shows" : "CESQROO";
 
   return (
     <header
@@ -103,8 +113,8 @@ export default async function AppHeader() {
     >
       <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-          <Link href={isAdmin ? "/admin" : "/club"} style={{ textDecoration: "none", fontWeight: 700, color: "#000000" }}>
-            CESQROO
+          <Link href={homeHref} style={{ textDecoration: "none", fontWeight: 700, color: "#000000" }}>
+            {brand}
           </Link>
 
           <span
@@ -161,7 +171,7 @@ export default async function AppHeader() {
       </div>
 
       <div style={{ marginTop: 10 }}>
-        <ClientNav items={items} />
+        <AppNav app={app} club={clubItems} shows={showItems} />
       </div>
     </header>
   );

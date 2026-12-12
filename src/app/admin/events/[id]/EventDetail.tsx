@@ -42,7 +42,7 @@ type Entry = {
   is_extemp: boolean | null;
 };
 
-export async function EventDetail({ id, view }: { id: string; view: "club" | "show" }) {
+export async function EventDetail({ id, view }: { id: string; view: "club" | "show" | "member" }) {
   const { isAdmin, clubId, user } = await requireClubAdmin();
 
   const { data: event, error: evErr } = await supabaseAdmin
@@ -108,12 +108,15 @@ export async function EventDetail({ id, view }: { id: string; view: "club" | "sh
 
   return (
     <div className="mx-auto max-w-5xl">
-      <Link href={view === "show" ? "/admin/admon-eventos" : "/admin/events"} className="text-sm text-blue-600 dark:text-blue-400">
-        {view === "show" ? "← Admon Eventos" : "← Eventos"}
+      <Link
+        href={view === "show" ? "/admin/admon-eventos" : view === "member" ? "/club/inscripciones" : "/admin/events"}
+        className="text-sm text-blue-600 dark:text-blue-400"
+      >
+        {view === "show" ? "← Admon Eventos" : view === "member" ? "← Inscripciones" : "← Eventos"}
       </Link>
       <div className="mt-2 flex items-center gap-3">
         <h2 className="text-2xl font-bold text-slate-900 dark:text-white">{event.name}</h2>
-        {isAdmin && (
+        {isAdmin && view !== "member" && (
           <>
             <Link href={`/admin/events/${event.id}/config`} className="text-sm font-semibold text-blue-600">
               Configurar

@@ -6,6 +6,7 @@ import { createClient } from "@supabase/supabase-js";
 import { requireClubAdmin } from "@/lib/auth/requireClubAdmin";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { ActionResult } from "@/lib/types/actions";
+import { appForHost, clubUrl, showsUrl } from "@/lib/apps/hosts";
 
 
 export type UserRole = "admin" | "club_admin" | "user";
@@ -40,11 +41,14 @@ function adminSupabase() {
   });
 }
 
-async function inviteRedirectUrl() {
+async function inviteRedirectUrl(role?: string | null) {
   const h = await headers();
   const host = h.get("x-forwarded-host") || h.get("host");
+  if (appForHost(host) !== "any") {
+    return role === "admin" ? showsUrl("/auth/confirm") : clubUrl("/auth/confirm");
+  }
   const proto = h.get("x-forwarded-proto") || (host?.startsWith("localhost") ? "http" : "https");
-  const base = host ? `${proto}://${host}` : process.env.NEXT_PUBLIC_SITE_URL || "https://app.lacompe.digital";
+  const base = host ? `${proto}://${host}` : showsUrl("");
   return `${base.replace(/\/$/, "")}/auth/confirm`;
 }
 
@@ -191,7 +195,7 @@ export async function createUserAction(
 
   if (send_invite && !password) {
     const { data, error } = await adminClient.auth.admin.inviteUserByEmail(email, {
-      redirectTo: await inviteRedirectUrl(),
+      redirectTo: await inviteRedirectUrl(role),
       data: { name },
     });
     if (error) return { ok: false, message: error.message };
@@ -256,8 +260,9 @@ export async function resendInviteAction(userId: string): Promise<ActionResult<v
     return { ok: false, message: "Este usuario ya aceptó su invitación." };
   }
 
+  const { data: prof } = await supabaseAdmin.from("profiles").select("role").eq("user_id", userId).maybeSingle();
   const { error: invErr } = await admin.auth.admin.inviteUserByEmail(u.email, {
-    redirectTo: await inviteRedirectUrl(),
+    redirectTo: await inviteRedirectUrl((prof?.role as string | undefined) ?? null),
     data: u.user_metadata ?? {},
   });
   if (invErr) {

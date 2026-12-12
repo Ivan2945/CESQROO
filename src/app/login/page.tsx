@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseBrowser";
+import { homePathAction } from "@/app/actions/home";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -13,14 +14,13 @@ export default function LoginPage() {
   const [err, setErr] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  // If already signed in (e.g. an admin landing on app.lacompe.digital), skip
-  // the form and go straight to the right home.
   useEffect(() => {
     (async () => {
       const { data } = await supabase.auth.getSession();
       if (!data.session) return;
-      const { data: isAdmin } = await supabase.rpc("is_admin");
-      router.replace(isAdmin ? "/admin" : "/club");
+      const home = await homePathAction();
+      if (/^https?:/.test(home)) return window.location.assign(home);
+      router.replace(home);
     })();
   }, [router]);
 
@@ -40,21 +40,13 @@ export default function LoginPage() {
       return;
     }
 
-    // Determine redirect based on admin status
-    // (runs using the authenticated session)
-    const { data: isAdmin, error: adminErr } = await supabase.rpc("is_admin");
-
+    const home = await homePathAction();
     setLoading(false);
-
-    if (adminErr) {
-      // If this fails, default to /club but show a soft warning
-      console.error("is_admin RPC error:", adminErr);
-      router.replace("/club");
-      router.refresh();
+    if (/^https?:/.test(home)) {
+      window.location.assign(home);
       return;
     }
-
-    router.replace(isAdmin ? "/admin" : "/club");
+    router.replace(home);
     router.refresh();
   }
 

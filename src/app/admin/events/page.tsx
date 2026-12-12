@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { currentApp } from "@/lib/apps/home";
+import { hrefFor } from "@/lib/apps/hosts";
 import { requireClubAdmin } from "@/lib/auth/requireClubAdmin";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { EventRow } from "@/lib/types/events";
@@ -12,6 +15,7 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminEventsPage() {
   const { isAdmin, clubId } = await requireClubAdmin();
+  if (!isAdmin) redirect(hrefFor(await currentApp(), "club", "/club/inscripciones"));
 
   const { data: events, error } = await supabaseAdmin
     .from("events")

@@ -1,30 +1,25 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
+import { appForHost, clubUrl, isClubPath, isShowsPath, showsUrl } from "@/lib/apps/hosts";
 
 export async function proxy(request: NextRequest) {
-  // Public-domain routing. On the public domain (and its subdomains, e.g.
-  // cesqroo.lacompe.digital), the bare root serves the public events landing.
-  // PUBLIC_BASE_DOMAIN makes the domain a one-line switch; defaults to
-  // lacompe.digital. The legacy "inscripciones.*" host is still honored.
-  // (Vercel forwards the public host as x-forwarded-host.)
-  const host = (request.headers.get("x-forwarded-host") || request.headers.get("host") || "").toLowerCase();
-  const publicDomain = (process.env.PUBLIC_BASE_DOMAIN || "lacompe.digital").toLowerCase();
-  const sub = host.endsWith("." + publicDomain) ? host.slice(0, -(publicDomain.length + 1)) : "";
-  // app.lacompe.digital = admin portal (NOT a public host).
-  const isAppHost = sub === "app";
-  const isPublicHost =
-    !isAppHost && (host.startsWith("inscripciones.") || host === publicDomain || host.endsWith("." + publicDomain));
+  const host = request.headers.get("x-forwarded-host") || request.headers.get("host");
+  const app = appForHost(host);
+  const path = request.nextUrl.pathname;
+  const search = request.nextUrl.search;
 
-  if (request.nextUrl.pathname === "/") {
-    // Admin portal: send the root straight to login. The login page forwards an
-    // already-authenticated admin onward to /admin.
-    if (isAppHost) {
+  if (app !== "any") {
+    if (app !== "club" && isClubPath(path)) return NextResponse.redirect(clubUrl(path + search));
+    if (app !== "shows" && isShowsPath(path)) return NextResponse.redirect(showsUrl(path + search));
+  }
+
+  if (path === "/") {
+    if (app === "club" || app === "shows") {
       const url = request.nextUrl.clone();
-      url.pathname = "/login";
+      url.pathname = app === "club" ? "/club" : "/login";
       return NextResponse.redirect(url);
     }
-    // Public hosts (cesqroo, coparefugio, apex, …): the bare root serves events.
-    if (isPublicHost) {
+    if (app === "public") {
       const url = request.nextUrl.clone();
       url.pathname = "/inscripciones";
       return NextResponse.rewrite(url);
@@ -52,7 +47,6 @@ export async function proxy(request: NextRequest) {
 
   const { data: { user } } = await supabase.auth.getUser();
 
-  const path = request.nextUrl.pathname;
   const gated = ["/admin", "/club", "/cuenta", "/no-club"].some((p) => path === p || path.startsWith(p + "/"));
   if (user?.app_metadata?.must_change_password === true && gated) {
     const url = request.nextUrl.clone();

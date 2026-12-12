@@ -32,8 +32,7 @@ export async function createClubAction(
 
   if (error) return { ok: false, message: error.message };
 
-  revalidatePath("/admin");
-  revalidatePath("/admin/clubs");
+  revalidatePath("/club/clubs");
 
   return { ok: true, message: "Club Creado", data };
 }

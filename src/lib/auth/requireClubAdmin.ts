@@ -27,7 +27,7 @@ export async function requireClubAdmin() {
   if (profileErr || !profile) redirect("/login");
 
   const isAllowed = profile.role === "admin" || profile.role === "club_admin";
-  if (!isAllowed) redirect("/");
+  if (!isAllowed) redirect("/no-club");
 
   const hasClub =
     typeof profile.club_id === "string" && profile.club_id.trim().length > 0;

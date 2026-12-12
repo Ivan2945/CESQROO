@@ -1,6 +1,11 @@
 import { requireAdmin } from "@/lib/auth/requireAdmin";
 import { supabaseServer } from "@/lib/supabaseServer";
 import AdminClubsForm from "./AdminClubsForm";
+import AdminQuickCreate from "./AdminQuickCreate";
+import { createClubAction } from "./actions";
+import { createRiderActionState } from "../riders/actions";
+import { createHorseActionState } from "../horses/actions";
+import { createHorseTestActionState } from "../horses/tests-actions";
 
 type ClubStat = {
   id: string;
@@ -20,7 +25,7 @@ export default async function AdminClubsPage() {
 
   const { data, error } = await supabase
     .from("clubs")
-    .select("id, name")
+    .select("id, name, slug")
     .order("name", { ascending: true });
 
   if (error) {
@@ -89,6 +94,16 @@ export default async function AdminClubsPage() {
       <h1>Admin • Clubs</h1>
 
       <AdminClubsForm />
+
+      <section style={{ marginTop: 32 }}>
+        <AdminQuickCreate
+          clubs={clubsRaw}
+          createClubAction={createClubAction}
+          createRiderAction={createRiderActionState}
+          createHorseAction={createHorseActionState}
+          createHorseTestAction={createHorseTestActionState}
+        />
+      </section>
 
       <section style={{ marginTop: 32 }}>
         <h2 style={{ marginBottom: 12 }}>Clubs Registrados</h2>

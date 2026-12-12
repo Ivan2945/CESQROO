@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseBrowser";
 import { clearMustChangePasswordAction } from "@/app/actions/passwordReset";
+import { homePathAction } from "@/app/actions/home";
 
 const input =
   "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 outline-none focus:border-blue-600 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100";
@@ -54,9 +55,10 @@ export default function SetPasswordPage() {
       return;
     }
     await supabase.auth.refreshSession();
-    const { data: isAdmin } = await supabase.rpc("is_admin");
+    const home = await homePathAction();
     setLoading(false);
-    router.replace(isAdmin ? "/admin" : "/club");
+    if (/^https?:/.test(home)) return window.location.assign(home);
+    router.replace(home);
     router.refresh();
   }
 

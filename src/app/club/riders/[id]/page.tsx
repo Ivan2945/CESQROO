@@ -41,7 +41,7 @@ export default async function RiderDetailPage({
           You don’t have a club assigned. Ask an admin to assign your profile a
           club_id.
         </p>
-        <Link href="/admin/clubs">Go to Admin / Clubs</Link>
+        <Link href="/club/clubs">Ir a Clubs</Link>
       </>
     );
   }

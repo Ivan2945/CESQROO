@@ -81,8 +81,12 @@ function effectiveRule(
   };
 }
 
+export type BinomioRiders = { flagged: string[]; registered: string[] };
+
 export type EventStandings = {
   title: string;
+  seriesId: string | null;
+  binomioRiders: BinomioRiders;
   seriesName: string | null;
   scope: Scope;
   rule: StandingsRule;
@@ -206,6 +210,32 @@ async function loadClasses(eventIds: string[]): Promise<ClassForStandings[]> {
   return classes;
 }
 
+const NO_BINOMIO_RIDERS: BinomioRiders = { flagged: [], registered: [] };
+
+export async function getBinomioRiders(seriesId: string): Promise<BinomioRiders> {
+  const [{ data: flags }, { data: seasons }] = await Promise.all([
+    supabaseAdmin.from("standings_binomio_riders").select("rider_id").eq("series_id", seriesId),
+    supabaseAdmin.from("circuit_seasons").select("id, season").eq("series_id", seriesId).order("season", { ascending: false }).limit(1),
+  ]);
+  const flagged = (flags ?? []).map((f) => f.rider_id as string);
+
+  const seasonId = seasons?.[0]?.id as string | undefined;
+  if (!seasonId) return { flagged, registered: [] };
+
+  const { data: members } = await supabaseAdmin
+    .from("circuit_memberships")
+    .select("rider_id, circuit_membership_horses ( status )")
+    .eq("season_id", seasonId)
+    .eq("status", "active");
+  const masterIds = (members ?? [])
+    .filter((m) => ((m.circuit_membership_horses ?? []) as { status: string }[]).filter((h) => h.status === "active").length >= 2)
+    .map((m) => m.rider_id as string);
+  if (!masterIds.length) return { flagged, registered: [] };
+
+  const { data: showRiders } = await supabaseAdmin.from("show_riders").select("id").in("circuit_rider_id", masterIds);
+  return { flagged, registered: (showRiders ?? []).map((r) => r.id as string) };
+}
+
 // MINI-SERIES: a single event's two days combined (default), or any scope.
 export async function getEventStandings(eventId: string, scope: Scope = "mini_series"): Promise<EventStandings> {
   const { data: event } = await supabaseAdmin.from("events").select("*").eq("id", eventId).single();
@@ -215,11 +245,14 @@ export async function getEventStandings(eventId: string, scope: Scope = "mini_se
   const eventCfg = ((event.config ?? {}) as { standings?: EventStandingsCfg }).standings;
   const { rule, enabled } = effectiveRule(cfg, eventCfg, scope);
   if (scope !== "season") rule.rider_points_heights = [];
+  const seriesId = ((event as { series_id?: string }).series_id ?? null) as string | null;
+  const binomioRiders = scope === "season" && seriesId ? await getBinomioRiders(seriesId) : NO_BINOMIO_RIDERS;
+  rule.binomio_riders = [...binomioRiders.flagged, ...binomioRiders.registered];
   const normCfg = normalizeConfig(event.config);
   rule.points_sections_by_height = resolvePointsSectionsByHeight(normCfg);
   const allowed = new Set(scopeDays(normCfg, eventCfg?.[scope]));
   const classes = enabled ? (await loadClasses([eventId])).filter((c) => allowed.has(c.day)) : [];
-  return { title: event.name as string, seriesName, scope, rule, enabled, championships: enabled ? computeStandings(classes, rule) : [] };
+  return { title: event.name as string, seriesId, binomioRiders, seriesName, scope, rule, enabled, championships: enabled ? computeStandings(classes, rule) : [] };
 }
 
 // SEASON: every event in a series, under the season rule — excluding events that
@@ -228,6 +261,8 @@ export async function getSeriesStandings(seriesId: string, scope: Scope = "seaso
   const { name: seriesName, cfg } = await resolveSeries(seriesId);
   const rule = resolveRule(cfg, scope);
   if (scope !== "season") rule.rider_points_heights = [];
+  const binomioRiders = scope === "season" ? await getBinomioRiders(seriesId) : NO_BINOMIO_RIDERS;
+  rule.binomio_riders = [...binomioRiders.flagged, ...binomioRiders.registered];
   const enabled = cfg?.scopes?.[scope] != null;
   const { data: evs } = await supabaseAdmin.from("events").select("id, config").eq("series_id", seriesId);
   const included = (evs ?? []).filter(
@@ -246,5 +281,5 @@ export async function getSeriesStandings(seriesId: string, scope: Scope = "seaso
   const classes = enabled
     ? (await loadClasses(includeIds)).filter((c) => allowedByEvent.get(c.eventId)?.has(c.day) ?? true)
     : [];
-  return { title: seriesName ?? "Serie", seriesName, scope, rule, enabled, championships: enabled ? computeStandings(classes, rule) : [] };
+  return { title: seriesName ?? "Serie", seriesId, binomioRiders, seriesName, scope, rule, enabled, championships: enabled ? computeStandings(classes, rule) : [] };
 }

@@ -37,6 +37,7 @@ export type StandingsRule = {
   per_day_cap: "first_class" | "none" | { max: number };
   rider_points_heights?: string[]; // heights whose Abierta scores by RIDER
   rider_points_section?: string; // defaults to "Abierta"
+  binomio_riders?: string[];
 };
 
 // A binomio's inputs for one class, plus the metadata standings need.
@@ -61,6 +62,7 @@ export type ClassForStandings = {
 
 export type StandingRow = {
   key: string; // binomio key, or rider key for rider-scored championships
+  riderKey: string;
   rider?: string;
   horse?: string; // the scoring horse (rider championships) or the binomio's horse
   club?: string;
@@ -93,6 +95,7 @@ function sectionsForHeight(classes: ClassForStandings[], height: string, rule: S
 
 type Participation = {
   key: string;
+  riderKey: string;
   entity: "rider" | "binomio";
   rider?: string;
   horse?: string;
@@ -160,19 +163,19 @@ export function computeStandings(classes: ClassForStandings[], rule: StandingsRu
   const sectionsByHeight = new Map(heights.map((h) => [h, sectionsForHeight(classes, h, rule)]));
   const riderHeights = new Set(rule.rider_points_heights ?? []);
   const riderSection = rule.rider_points_section ?? "Abierta";
-  const isRiderScored = (h: string, s: string) => riderHeights.has(h) && s === riderSection;
+  const binomioRiders = new Set(rule.binomio_riders ?? []);
+  const isRiderHeight = (h: string, s: string) => riderHeights.has(h) && s === riderSection;
 
   // 1) Per (class × scored-section × entry) participation records.
   const parts: Participation[] = [];
   for (const cls of classes) {
     for (const section of sectionsByHeight.get(cls.height) ?? []) {
-      const rider = isRiderScored(cls.height, section);
+      const riderHeight = isRiderHeight(cls.height, section);
+      const byRider = (e: StandingEntryInput) => riderHeight && !binomioRiders.has(e.riderKey);
       const inSection = cls.entries.filter((e) => e.section === section);
       if (inSection.length === 0) continue;
 
-      // Eligibility: rider-scored classes pay everyone; otherwise the rule may
-      // restrict to circuit-marked entries ("Inscrito Circuito").
-      const eligible = (e: StandingEntryInput) => rider || rule.eligibility !== "circuit" || !!e.circuit;
+      const eligible = (e: StandingEntryInput) => riderHeight || rule.eligibility !== "circuit" || !!e.circuit;
       // Ranking pool: "registered" re-ranks only the eligible; "class" ranks the
       // full section (ineligible occupy places but earn nothing).
       const rankPool = rule.basis === "registered" ? inSection.filter(eligible) : inSection;
@@ -185,8 +188,10 @@ export function computeStandings(classes: ClassForStandings[], rule: StandingsRu
         if (!eligible(e)) continue;
         const p = pts.get(e.id);
         if (p == null) continue;
+        const rider = byRider(e);
         parts.push({
           key: rider ? e.riderKey : e.binomioKey,
+          riderKey: e.riderKey,
           entity: rider ? "rider" : "binomio",
           rider: e.rider,
           horse: e.horse,
@@ -229,11 +234,11 @@ export function computeStandings(classes: ClassForStandings[], rule: StandingsRu
   const groupEntity = new Map<string, "rider" | "binomio">();
   parts.forEach((p, i) => {
     const gk = `${p.height}|${p.section}`;
-    groupEntity.set(gk, p.entity);
+    if (p.entity === "rider" || !groupEntity.has(gk)) groupEntity.set(gk, p.entity);
     const rows = groups.get(gk) ?? groups.set(gk, new Map()).get(gk)!;
     const row =
       rows.get(p.key) ??
-      rows.set(p.key, { key: p.key, rider: p.rider, horse: p.entity === "rider" ? undefined : p.horse, club: p.club, points: 0, place: 0, breakdown: [] }).get(p.key)!;
+      rows.set(p.key, { key: p.key, riderKey: p.riderKey, rider: p.rider, horse: p.entity === "rider" ? undefined : p.horse, club: p.club, points: 0, place: 0, breakdown: [] }).get(p.key)!;
     const isCounted = counted.has(i);
     row.breakdown.push({ eventId: p.eventId, height: p.height, day: p.day, order: p.order, points: p.points, counted: isCounted, rank: p.rank });
     if (isCounted) {

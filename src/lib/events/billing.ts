@@ -12,9 +12,17 @@ export type BillingEntry = {
   circuit: boolean;
   discount?: boolean; // "Descuento" flag
   nomination?: boolean; // "Nominación" flag — the trigger for the nomination fee
+  member?: boolean;
   status?: string | null; // 'active' | 'cancelled'
   is_extemp?: boolean | null;
 };
+
+export function nominationExemptFor(config: EventConfig) {
+  const exempt = new Set(config.pricing.nominationExempt);
+  const except = config.pricing.nominationExemptExcept ?? {};
+  return (e: { height: string; section?: string }) =>
+    exempt.has(e.height) || (!!e.section && exempt.has(e.section) && !(except[e.section] ?? []).includes(e.height));
+}
 
 // Build the NP (no-show) map from event_results rows. A rider is a no-show for
 // a (height, day) when their first-round status is "NP". Keyed by entry id.
@@ -117,7 +125,7 @@ export function computeStatement(
   let nominationRiders = 0;
   for (const rs of groups.values()) {
     // Mandatory → every entry counts; otherwise only the ones with the checkbox.
-    const paying = nominationMandatory ? rs : rs.filter((e) => e.nomination);
+    const paying = (nominationMandatory ? rs : rs.filter((e) => e.nomination)).filter((e) => !e.member);
     if (paying.length === 0) continue;
     const hasDiscount = (discount?.waivesNomination ?? false) && paying.some((e) => e.discount);
     if (hasDiscount) continue;
@@ -218,7 +226,7 @@ export function computeRiderBreakdown(
     exempt.has(e.height) || (exempt.has(e.section) && !(except[e.section] ?? []).includes(e.height));
     const nominationMandatory = !!config.pricing.nominationMandatory;
   const unitPays = (rs: BillingEntry[]) => {
-    const paying = nominationMandatory ? rs : rs.filter((e) => e.nomination);
+    const paying = (nominationMandatory ? rs : rs.filter((e) => e.nomination)).filter((e) => !e.member);
     if (paying.length === 0) return false;
     const hasDiscount = (discount?.waivesNomination ?? false) && paying.some((e) => e.discount);
     if (hasDiscount) return false;

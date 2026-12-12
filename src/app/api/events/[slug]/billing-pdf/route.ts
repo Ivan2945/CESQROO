@@ -1,7 +1,8 @@
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { canManageEventSlug } from "@/lib/auth/eventAccess";
 import { normalizeConfig } from "@/lib/events/config";
-import { computeRiderBreakdown, npDaysFromResults, type BillingEntry } from "@/lib/events/billing";
+import { memberEntryIds } from "@/lib/memberships/eligibility";
+import { computeRiderBreakdown, nominationExemptFor, npDaysFromResults, type BillingEntry } from "@/lib/events/billing";
 import { buildStatementsPdf, type StatementClub } from "@/lib/events/exportPdf";
 
 export const runtime = "nodejs";
@@ -42,7 +43,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
 
   const { data: event } = await supabaseAdmin
     .from("events")
-    .select("id, name, config, saturday_date, sunday_date, pdf_logo")
+    .select("id, name, config, saturday_date, sunday_date, pdf_logo, series_id")
     .eq("slug", slug)
     .single();
   if (!event) return Response.json({ error: "Evento no encontrado." }, { status: 404 });
@@ -92,7 +93,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
     .select("id, submission_id, rider_id, rider_name, horse_id, horse_name, height, section, days, circuit, discount, nomination, status, is_extemp")
     .in("submission_id", subIds)
     .order("created_at", { ascending: true });
-  const entries = (ent as EntryRow[]) ?? [];
+  const rawEntries = (ent as EntryRow[]) ?? [];
+  const members = await memberEntryIds(event, rawEntries, nominationExemptFor(config));
+  const entries = rawEntries.map((e) => ({ ...e, member: members.has(e.id) }));
 
   // No-shows (NP) bill like a per-day cancellation.
   const { data: npRows } = await supabaseAdmin

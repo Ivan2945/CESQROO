@@ -4,7 +4,8 @@ import { requireClubAdmin } from "@/lib/auth/requireClubAdmin";
 import { isShowAdminFor, showClubIdsForClub } from "@/lib/auth/eventAccess";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { normalizeConfig } from "@/lib/events/config";
-import { computeStatement, npDaysFromResults } from "@/lib/events/billing";
+import { memberEntryIds } from "@/lib/memberships/eligibility";
+import { computeStatement, nominationExemptFor, npDaysFromResults } from "@/lib/events/billing";
 import { DeleteSubmissionButton, DeleteEntryButton, CancelEntryButton, MergeDuplicatesButton, CleanGhostsButton, SplitMultiDayButton } from "./DeleteButtons";
 import { EditEntryButton } from "./EditEntryButton";
 import { EditSubmissionButton } from "./EditSubmissionButton";
@@ -38,6 +39,7 @@ type Entry = {
   circuit: boolean;
   discount: boolean;
   nomination: boolean;
+  member?: boolean;
   status: string | null;
   is_extemp: boolean | null;
 };
@@ -47,7 +49,7 @@ export async function EventDetail({ id, view }: { id: string; view: "club" | "sh
 
   const { data: event, error: evErr } = await supabaseAdmin
     .from("events")
-    .select("id, name, slug, is_open, config")
+    .select("id, name, slug, is_open, config, series_id, saturday_date, sunday_date")
     .eq("id", id)
     .single();
   if (evErr || !event) throw new Error("Evento no encontrado.");
@@ -73,6 +75,8 @@ export async function EventDetail({ id, view }: { id: string; view: "club" | "sh
       .select("id, submission_id, rider_id, rider_name, horse_id, horse_name, height, section, days, circuit, discount, nomination, status, is_extemp")
       .in("submission_id", subIds);
     entries = (ent as Entry[]) ?? [];
+    const members = await memberEntryIds(event, entries, nominationExemptFor(config));
+    entries = entries.map((e) => ({ ...e, member: members.has(e.id) }));
   }
   const bySubmission = new Map<string, Entry[]>();
   entries.forEach((e) => {
@@ -267,7 +271,19 @@ export async function EventDetail({ id, view }: { id: string; view: "club" | "sh
                             <td className="py-2 pr-3">{e.section}</td>
                             <td className="py-2 pr-3">{day || "—"}</td>
                             {config.fields.circuit && <td className="py-2 pr-3">{e.circuit ? "Sí" : "No"}</td>}
-                            {config.fields.nomination && <td className="py-2 pr-3">{e.nomination ? "Sí" : "No"}</td>}
+                            {config.fields.nomination && (
+                              <td className="py-2 pr-3">
+                                {e.member ? (
+                                  <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+                                    Miembro
+                                  </span>
+                                ) : e.nomination ? (
+                                  "Sí"
+                                ) : (
+                                  "No"
+                                )}
+                              </td>
+                            )}
                             {config.fields.discount && <td className="py-2 pr-3">{e.discount ? "Sí" : "No"}</td>}
                             {isAdmin && (
                               <td className="py-2 pr-3 text-right">

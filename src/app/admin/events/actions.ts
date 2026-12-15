@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabaseServer";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { TEMPLATE_CONFIG } from "@/lib/events/config";
+import { normalizeConfig, TEMPLATE_CONFIG } from "@/lib/events/config";
 import { slugify } from "@/lib/events/slug";
 
 export async function createEventAction(formData: FormData) {
@@ -19,9 +19,15 @@ export async function createEventAction(formData: FormData) {
   const name = ((formData.get("name") as string) ?? "").trim();
   if (!name) throw new Error("El nombre del evento es obligatorio.");
 
+  const seriesId = ((formData.get("series_id") as string) ?? "").trim() || null;
+  const { data: ser } = seriesId
+    ? await supabaseAdmin.from("series").select("default_config").eq("id", seriesId).maybeSingle()
+    : { data: null };
+  const config = ser?.default_config ? normalizeConfig(ser.default_config) : TEMPLATE_CONFIG;
+
   const { data, error } = await supabaseAdmin
     .from("events")
-    .insert({ name, slug: slugify(name), is_open: true, config: TEMPLATE_CONFIG })
+    .insert({ name, slug: slugify(name), is_open: true, config, series_id: seriesId })
     .select("id")
     .single();
   if (error || !data) throw new Error(error?.message ?? "No se pudo crear el evento.");

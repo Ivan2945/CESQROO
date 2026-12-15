@@ -86,6 +86,7 @@ export default async function AppHeader() {
   const showItems = isAdmin
     ? [
         { href: "/admin/events", label: "Eventos" },
+        { href: "/admin/circuitos", label: "Circuitos" },
         { href: "/admin/users", label: "Usuarios" },
         { href: "/admin/show-riders", label: "Combinar jinetes" },
         { href: "/admin/show-horses", label: "Combinar caballos" },

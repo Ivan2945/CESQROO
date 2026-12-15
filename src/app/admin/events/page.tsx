@@ -24,6 +24,8 @@ export default async function AdminEventsPage() {
     .order("created_at", { ascending: false });
   if (error) throw new Error(error.message);
 
+  const { data: seriesList } = await supabaseAdmin.from("series").select("id, name").eq("is_active", true).order("name");
+
   const counts = await participationCounts(
     (events ?? []).map((e) => e.id as string),
     isAdmin ? null : (clubId as string)
@@ -38,6 +40,18 @@ export default async function AdminEventsPage() {
 
       {isAdmin && (
         <form action={createEventAction} className="mb-5 flex gap-2">
+          <select
+            name="series_id"
+            defaultValue=""
+            className="rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+          >
+            <option value="">Sin circuito</option>
+            {(seriesList ?? []).map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
           <input
             name="name"
             required

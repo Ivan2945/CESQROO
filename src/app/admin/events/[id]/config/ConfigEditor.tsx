@@ -7,6 +7,8 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { resolvePointsSectionsByHeight, type EventConfig, type EventStandingsConfig } from "@/lib/events/config";
 import { saveEventConfigAction } from "./actions";
+import { saveSeriesDefaultsAction } from "@/app/admin/circuitos/actions";
+import ApplyCircuitDefaultsButton from "./ApplyCircuitDefaultsButton";
 
 type ScopeMode = "inherit" | "on" | "off";
 
@@ -92,7 +94,13 @@ export default function ConfigEditor({
   initialSeriesId,
   regions,
   series,
+  mode = "event",
+  seriesDefaultsId,
+  seriesName,
 }: {
+  mode?: "event" | "series";
+  seriesDefaultsId?: string;
+  seriesName?: string;
   eventId: string;
   eventSlug: string;
   initialName: string;
@@ -436,7 +444,9 @@ export default function ConfigEditor({
       extempSections,
       standings: buildStandings(),
     };
-    const res = await saveEventConfigAction(eventId, {
+    const res = mode === "series" && seriesDefaultsId
+      ? await saveSeriesDefaultsAction(seriesDefaultsId, config)
+      : await saveEventConfigAction(eventId, {
       name,
       isOpen,
       saturdayDate: saturdayDate || null,
@@ -457,16 +467,30 @@ export default function ConfigEditor({
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
-      <div>
-        <Link href={`/admin/events/${eventId}`} className="text-sm text-blue-600 dark:text-blue-400">
-          ← Volver al evento
-        </Link>
-        <h2 className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">Configuración del evento</h2>
-        <p className="text-sm text-slate-500 dark:text-slate-400">
-          Define qué campos y opciones aparecen en la hoja de inscripción pública.{" "}
-          <span className="font-mono">{eventPath(eventSlug)}</span>
-        </p>
-      </div>
+      {mode === "series" ? (
+        <div>
+          <h3 className="text-xl font-bold text-slate-900 dark:text-white">Configuración por defecto{seriesName ? ` · ${seriesName}` : ""}</h3>
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            Los eventos nuevos de este circuito empiezan con estos valores. Cada evento se puede ajustar después.
+          </p>
+        </div>
+      ) : (
+        <div>
+          <Link href={`/admin/events/${eventId}`} className="text-sm text-blue-600 dark:text-blue-400">
+            ← Volver al evento
+          </Link>
+          <h2 className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">Configuración del evento</h2>
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            Define qué campos y opciones aparecen en la hoja de inscripción pública.{" "}
+            <span className="font-mono">{eventPath(eventSlug)}</span>
+          </p>
+          {initialSeriesId && (
+            <div className="mt-2">
+              <ApplyCircuitDefaultsButton eventId={eventId} />
+            </div>
+          )}
+        </div>
+      )}
 
       {status && (
         <div
@@ -481,7 +505,8 @@ export default function ConfigEditor({
         </div>
       )}
 
-      {/* Event details */}
+      {mode === "event" && (
+        <>
       <section className={card}>
         <h3 className={h2}>Evento</h3>
         <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -574,6 +599,9 @@ export default function ConfigEditor({
         </section>
       )}
 
+        </>
+      )}
+
       {/* PDF header / branding */}
       <section className={card}>
         <h3 className={h2}>Encabezado del PDF</h3>
@@ -600,6 +628,7 @@ export default function ConfigEditor({
               onChange={(e) => setHeaderSubtitle(e.target.value)}
             />
           </div>
+          {mode === "event" && (
           <div className="sm:col-span-2">
             <label className="mb-1.5 block text-sm font-semibold text-slate-700">Logo (PNG o JPG)</label>
             <div className="flex items-center gap-3">
@@ -618,6 +647,7 @@ export default function ConfigEditor({
             </div>
             {logoErr && <p className="mt-1 text-xs text-red-600">{logoErr}</p>}
           </div>
+          )}
         </div>
       </section>
 
@@ -1220,7 +1250,7 @@ export default function ConfigEditor({
           disabled={saving}
           className="rounded-lg bg-blue-600 px-5 py-2.5 font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
         >
-          {saving ? "Guardando…" : "Guardar configuración"}
+          {saving ? "Guardando…" : mode === "series" ? "Guardar valores del circuito" : "Guardar configuración"}
         </button>
       </div>
     </div>

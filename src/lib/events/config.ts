@@ -338,6 +338,8 @@ export function dayHeightOrder(
 // Sections configured for a height. NONE selected means the prueba is not
 // offered (inactive) — it is NOT treated as "all sections allowed".
 export function sectionsForHeight(config: EventConfig, height: string): string[] {
+  const mixed = mixedSectionNames(config, height);
+  if (mixed.length) return mixed;
   return config.sectionsByHeight[height] ?? [];
 }
 
@@ -365,6 +367,8 @@ export function isValidDay(config: EventConfig, day: string): boolean {
 // the per-day override when set (non-empty), otherwise the general per-prueba
 // list (which is empty when nothing is selected).
 function rawSectionsForHeightDay(config: EventConfig, height: string, day: string): string[] {
+  const mixed = mixedSectionNames(config, height);
+  if (mixed.length) return mixed;
   const perDay = config.sectionsByHeightDay?.[day]?.[height];
   if (Array.isArray(perDay) && perDay.length > 0) return perDay;
   return sectionsForHeight(config, height);

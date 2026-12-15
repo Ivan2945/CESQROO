@@ -157,18 +157,24 @@ export default function ConfigEditor({
   const [extempSections, setExtempSections] = useState<string[]>(initialConfig.extempSections);
   const [mixedClasses, setMixedClasses] = useState<Record<string, MixedSection[]>>(initialConfig.mixedClasses ?? {});
   function toggleMixed(height: string, on: boolean) {
+    const parts = height.split("/").map((x) => x.trim()).filter(Boolean);
+    const initial: MixedSection[] = (parts.length >= 2 ? parts : ["", ""]).map((section) => ({ section, speed: 350 }));
     setMixedClasses((prev) => {
       const out = { ...prev };
-      if (on) out[height] = (sectionsByHeight[height] ?? []).map((section) => ({ section, speed: 350 }));
+      if (on) out[height] = initial;
       else delete out[height];
       return out;
     });
-    if (on) {
-      setPointsSections((prev) => ({ ...prev, [height]: [...new Set([...(prev[height] ?? []), ...(sectionsByHeight[height] ?? [])])] }));
-    }
+    setPointsSections((prev) => ({ ...prev, [height]: on ? initial.map((m) => m.section) : [] }));
   }
-  function setMixedSpeed(height: string, idx: number, speed: number) {
-    setMixedClasses((prev) => ({ ...prev, [height]: (prev[height] ?? []).map((m, i) => (i === idx ? { ...m, speed } : m)) }));
+  function updateMixed(height: string, idx: number, patch: Partial<MixedSection>) {
+    setMixedClasses((prev) => ({ ...prev, [height]: (prev[height] ?? []).map((m, i) => (i === idx ? { ...m, ...patch } : m)) }));
+  }
+  function addMixedPart(height: string) {
+    setMixedClasses((prev) => ({ ...prev, [height]: [...(prev[height] ?? []), { section: "", speed: 350 }] }));
+  }
+  function removeMixedPart(height: string, idx: number) {
+    setMixedClasses((prev) => ({ ...prev, [height]: (prev[height] ?? []).filter((_, i) => i !== idx) }));
   }
   function moveMixed(height: string, idx: number) {
     setMixedClasses((prev) => {
@@ -178,15 +184,9 @@ export default function ConfigEditor({
       return { ...prev, [height]: list };
     });
   }
-  function syncMixedSections(height: string) {
-    setMixedClasses((prev) => {
-      if (!prev[height]) return prev;
-      const allowed = sectionsByHeight[height] ?? [];
-      const kept = prev[height].filter((m) => allowed.includes(m.section));
-      const added = allowed.filter((s) => !kept.some((m) => m.section === s)).map((section) => ({ section, speed: 350 }));
-      return { ...prev, [height]: [...kept, ...added] };
-    });
-  }
+  const mixedNamesOf = (h: string) => [...new Set((mixedClasses[h] ?? []).map((m) => m.section.trim()).filter(Boolean))];
+  const isMixed = (h: string) => mixedNamesOf(h).length >= 2;
+
   // Region + circuit (series) assignment
   const initialRegionId = initialSeriesId ? series.find((s) => s.id === initialSeriesId)?.region_id ?? "" : "";
   const [regionId, setRegionId] = useState(initialRegionId);
@@ -316,6 +316,7 @@ export default function ConfigEditor({
     });
   }
   const sectionsForHeightDayLocal = (day: string, height: string) => {
+    if (isMixed(height)) return mixedNamesOf(height);
     const ov = sectionsByHeightDay[day]?.[height];
     return Array.isArray(ov) && ov.length ? ov : sectionsByHeight[height] ?? [];
   };
@@ -420,7 +421,11 @@ export default function ConfigEditor({
     if (riderOverride) out.rider_points_heights = riderHeights;
     // Persist the per-height scoring sections, filtered to current heights/sections.
     const psbh: Record<string, string[]> = {};
-    for (const h of heights) psbh[h] = (pointsSections[h] ?? []).filter((s) => sections.includes(s));
+    for (const h of heights) {
+      psbh[h] = isMixed(h)
+        ? ((pointsSections[h] ?? []).length ? mixedNamesOf(h) : [])
+        : (pointsSections[h] ?? []).filter((s) => sections.includes(s));
+    }
     out.points_sections_by_height = psbh;
     return Object.keys(out).length ? out : undefined;
   }
@@ -477,7 +482,7 @@ export default function ConfigEditor({
       mixedClasses: Object.fromEntries(
         Object.entries(mixedClasses)
           .filter(([h]) => heights.includes(h))
-          .map(([h, list]) => [h, list.filter((m) => (sectionsByHeight[h] ?? []).includes(m.section))])
+          .map(([h, list]) => [h, list.map((m) => ({ ...m, section: m.section.trim() })).filter((m) => m.section)])
           .filter(([, list]) => (list as MixedSection[]).length >= 2)
       ),
       standings: buildStandings(),
@@ -734,7 +739,11 @@ export default function ConfigEditor({
                 return (
                   <tr key={h} className="border-b border-slate-100">
                     <td className="py-2 pr-3 font-medium">{h}</td>
-                    {sections.map((s) => {
+                    {isMixed(h) ? (
+                      <td colSpan={sections.length} className="py-2 pr-3 text-xs text-slate-500 dark:text-slate-400">
+                        Prueba mixta: {mixedNamesOf(h).join(" · ")}
+                      </td>
+                    ) : sections.map((s) => {
                       const checked = !allowed || allowed.length === 0 ? false : allowed.includes(s);
                       return (
                         <td key={s} className="py-2 pr-3">
@@ -758,35 +767,36 @@ export default function ConfigEditor({
       <section className={card + " dark:border-slate-700 dark:bg-slate-900"}>
         <h3 className={h2 + " dark:text-white"}>Pruebas mixtas</h3>
         <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">
-          Una prueba mixta se inscribe por sección (p. ej. 1.20m o 1.30m) pero se juzga junta: la lista de salida corre cada sección en el orden indicado, cada sección tiene su propia velocidad (tiempo permitido) y la clasificación y premiación son generales. Use como secciones de la prueba las alturas que se corren (agréguelas en Secciones y márquelas arriba).
+          Una prueba mixta tiene sus propias opciones de inscripción (p. ej. 1.20m y 1.30m) en lugar de las secciones. Se juzga junta: la lista de salida corre cada opción en el orden indicado, cada una con su propia velocidad, y la clasificación, premiación y puntos son generales.
         </p>
         <div className="space-y-3">
-          {heights.filter((h) => (sectionsByHeight[h] ?? []).length >= 2 || mixedClasses[h]).map((h) => {
+          {heights.map((h) => {
             const list = mixedClasses[h];
             return (
               <div key={h} className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
                 <label className="flex items-center gap-2 text-sm font-medium text-slate-900 dark:text-white">
                   <input type="checkbox" className="accent-blue-600" checked={!!list} onChange={(e) => toggleMixed(h, e.target.checked)} />
                   {h}
-                  {list && (
-                    <button type="button" onClick={() => syncMixedSections(h)} className="ml-auto text-xs font-normal text-blue-600 hover:underline dark:text-blue-400">
-                      Actualizar secciones
-                    </button>
-                  )}
+                  {list && !isMixed(h) && <span className="text-xs font-normal text-rose-600 dark:text-rose-400">Necesita al menos 2 opciones con nombre</span>}
                 </label>
                 {list && (
-                  <ol className="mt-2 space-y-2">
+                  <div className="mt-2 space-y-2">
                     {list.map((m, i) => (
-                      <li key={m.section} className="flex flex-wrap items-center gap-3 text-sm text-slate-700 dark:text-slate-300">
+                      <div key={i} className="flex flex-wrap items-center gap-3 text-sm text-slate-700 dark:text-slate-300">
                         <span className="w-6 text-right font-semibold">{i + 1}.</span>
-                        <span className="w-28 font-medium text-slate-900 dark:text-white">{m.section}</span>
+                        <input
+                          value={m.section}
+                          placeholder="p. ej. 1.20m"
+                          onChange={(e) => updateMixed(h, i, { section: e.target.value })}
+                          className={input + " w-28 dark:border-slate-600 dark:bg-slate-800 dark:text-white"}
+                        />
                         <label className="flex items-center gap-2">
                           Velocidad (m/min)
                           <input
                             type="number"
                             min={0}
                             value={m.speed}
-                            onChange={(e) => setMixedSpeed(h, i, Number(e.target.value) || 0)}
+                            onChange={(e) => updateMixed(h, i, { speed: Number(e.target.value) || 0 })}
                             className={input + " w-24 dark:border-slate-600 dark:bg-slate-800 dark:text-white"}
                           />
                         </label>
@@ -795,16 +805,21 @@ export default function ConfigEditor({
                             ↑ Correr antes
                           </button>
                         )}
-                      </li>
+                        {list.length > 2 && (
+                          <button type="button" onClick={() => removeMixedPart(h, i)} className="text-xs text-rose-600 hover:underline dark:text-rose-400">
+                            Quitar
+                          </button>
+                        )}
+                      </div>
                     ))}
-                  </ol>
+                    <button type="button" onClick={() => addMixedPart(h)} className="text-xs text-blue-600 hover:underline dark:text-blue-400">
+                      + Agregar opción
+                    </button>
+                  </div>
                 )}
               </div>
             );
           })}
-          {heights.every((h) => (sectionsByHeight[h] ?? []).length < 2 && !mixedClasses[h]) && (
-            <p className="text-xs text-slate-500 dark:text-slate-400">Ninguna altura tiene 2 o más secciones marcadas.</p>
-          )}
         </div>
       </section>
 
@@ -878,7 +893,11 @@ export default function ConfigEditor({
                           <span className="text-[11px]">No se corre</span>
                         )}
                       </td>
-                      {sections.map((s) => (
+                      {isMixed(h) ? (
+                        <td colSpan={sections.length} className="py-2 pr-3 text-[11px] text-slate-400">
+                          {active ? `Prueba mixta: ${mixedNamesOf(h).join(" · ")}` : "—"}
+                        </td>
+                      ) : sections.map((s) => (
                         <td key={s} className="py-2 pr-3">
                           {!active ? (
                             <span className="text-[11px] text-slate-300">—</span>
@@ -1313,7 +1332,19 @@ export default function ConfigEditor({
                     <td className="sticky left-0 bg-white px-3 py-2 font-semibold text-slate-700 dark:bg-slate-900 dark:text-slate-200">
                       {h}
                     </td>
-                    {sections.map((s) => {
+                    {isMixed(h) ? (
+                      <td colSpan={sections.length} className="px-3 py-2">
+                        <label className="inline-flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+                          <input
+                            type="checkbox"
+                            className="h-4 w-4 accent-indigo-600"
+                            checked={(pointsSections[h] ?? []).length > 0}
+                            onChange={(e) => setPointsSections((prev) => ({ ...prev, [h]: e.target.checked ? mixedNamesOf(h) : [] }))}
+                          />
+                          Campeonato general ({mixedNamesOf(h).join(" · ")})
+                        </label>
+                      </td>
+                    ) : sections.map((s) => {
                       const on = (pointsSections[h] ?? []).includes(s);
                       return (
                         <td key={s} className="px-3 py-2 text-center">

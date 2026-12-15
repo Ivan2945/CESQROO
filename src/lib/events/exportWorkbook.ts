@@ -122,7 +122,7 @@ export function headersFor(variant: Variant): string[] {
 
 export function rowFor(variant: Variant, idx: number | string, e: ExportEntry): (string | number)[] {
   const cat = e.section || "";
-  if (variant === "results") return [idx, e.club, e.rider, e.horse, cat ? CAT_ABBREV[cat] ?? cat.slice(0, 2) : "", ""];
+  if (variant === "results") return [idx, e.club, e.rider, e.horse, cat ? CAT_ABBREV[cat] ?? (/^\d/.test(cat) ? cat : cat.slice(0, 2)) : "", ""];
   if (variant === "steward") return [idx, e.club, e.rider, e.horse, "", ""];
   return [idx, e.club, e.rider, e.horse, cat];
 }

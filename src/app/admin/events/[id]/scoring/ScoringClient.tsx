@@ -311,8 +311,8 @@ function ClassScoring({ slug, boot, height, day, onBack, onSetupSaved }: {
   const [queue, setQueue] = useState("");
 
   const sectionOptions = useMemo(
-    () => [...new Set([...(boot.config.sections || []), ...(boot.config.extempSections || [])])],
-    [boot.config]
+    () => [...new Set([...(mixedNames.length ? mixedNames : boot.config.sections || []), ...(boot.config.extempSections || [])])],
+    [boot.config, mixedNames]
   );
   // Rider/horse suggestions from the cached roster (works offline). Deduped by id.
   const riderOptions = useMemo(() => {

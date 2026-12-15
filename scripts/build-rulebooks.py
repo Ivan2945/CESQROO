@@ -11,9 +11,12 @@ DOCS = [
     {"id": "cesqroo-conducta", "source": "CESQROO", "title": "Código de Conducta CESQROO 2027", "file": "cesqroo-conducta.pdf", "mode": "pages"},
     {"id": "cesqroo-sedes", "source": "CESQROO", "title": "Requisitos para Sedes CESQROO 2027", "file": "cesqroo-sedes.pdf", "mode": "pages"},
     {"id": "fem", "source": "FEM", "title": "Reglamento de Salto FEM 2026", "file": "fem.pdf", "mode": "pages"},
-    {"id": "fei-jrs", "source": "FEI", "title": "FEI Jumping Rules 2026", "file": "fei-jrs.txt", "mode": "articles", "start": r"^PREAMBLE\s*$"},
-    {"id": "fei-grs", "source": "FEI", "title": "FEI General Regulations 2026", "file": "fei-grs.pdf", "mode": "articles", "start": r"^Article 100\b"},
-    {"id": "fei-vrs", "source": "FEI", "title": "FEI Veterinary Regulations 2026", "file": "fei-vrs.txt", "mode": "articles", "start": r"^FOREWORD\s*$"},
+    {"id": "fei-jrs", "source": "FEI", "title": "FEI Jumping Rules 2027", "file": "fei-jrs.txt", "mode": "articles", "start": r"^PREAMBLE\s*$"},
+    {"id": "fei-grs", "source": "FEI", "title": "FEI General Regulations 2027", "file": "fei-grs.pdf", "mode": "articles", "start": r"^Article 100\b"},
+    {"id": "fei-vrs", "source": "FEI", "title": "FEI Veterinary Regulations 2027", "file": "fei-vrs.txt", "mode": "articles", "start": r"^FOREWORD\s*$"},
+    {"id": "fei-tack", "source": "FEI", "title": "FEI Jumping Tack and Equipment", "file": "fei-tack.pdf", "mode": "pages"},
+    {"id": "fei-tack-faq", "source": "FEI", "title": "FEI Jumping Tack FAQs", "file": "fei-tack-faq.pdf", "mode": "pages"},
+    {"id": "fei-children", "source": "FEI", "title": "FEI Jumping Children's Classics Rules 2027", "file": "fei-children.pdf", "mode": "pages"},
 ]
 
 def clean(s):

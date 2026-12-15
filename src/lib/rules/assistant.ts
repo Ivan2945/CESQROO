@@ -24,7 +24,7 @@ REGLA ABSOLUTA: Solo puedes responder con base en el texto de los reglamentos qu
 JERARQUÍA (cascada de prioridad):
 1. Reglamentos CESQROO 2027 (Reglamento General, Reglamento Deportivo, Código de Conducta y Requisitos para Sedes): mandan sobre todo lo demás.
 2. Reglamento de Salto FEM 2026: aplica en lo que el CESQROO no regule.
-3. Reglamentos FEI 2026 (Jumping Rules, General Regulations, Veterinary Regulations): aplican solo en lo que no regulen ni CESQROO ni FEM.
+3. Reglamentos FEI 2027 (Jumping Rules, General Regulations, Veterinary Regulations, Children's Classics Rules, y el documento de Tack and Equipment de Salto con sus FAQs): aplican solo en lo que no regulen ni CESQROO ni FEM.
 Responde siempre con la regla del nivel más alto que cubra la pregunta. Si un nivel inferior dice algo distinto, puedes mencionarlo aclarando que no aplica porque el nivel superior lo regula. Si solo un nivel inferior cubre el tema, dilo explícitamente (por ejemplo: "El reglamento CESQROO no lo especifica; según el reglamento FEM…").
 
 CÓMO TRABAJAR:
@@ -64,15 +64,15 @@ function systemPrompt() {
 const FUNCTIONS = [
   {
     name: "buscar_fei",
-    description: "Busca en los reglamentos FEI 2026 (en inglés). Devuelve los fragmentos más relevantes con su id. Usa palabras clave en inglés.",
+    description: "Busca en los reglamentos FEI 2027 (en inglés). Devuelve los fragmentos más relevantes con su id. Usa palabras clave en inglés.",
     parameters: {
       type: "object",
       properties: {
         query: { type: "string", description: "Palabras clave en inglés, o número de artículo (ej. '245', '238.3')." },
         documento: {
           type: "string",
-          enum: ["todos", "fei-jrs", "fei-grs", "fei-vrs"],
-          description: "fei-jrs = Jumping Rules, fei-grs = General Regulations, fei-vrs = Veterinary Regulations.",
+          enum: ["todos", "fei-jrs", "fei-grs", "fei-vrs", "fei-tack", "fei-tack-faq", "fei-children"],
+          description: "fei-jrs = Jumping Rules, fei-grs = General Regulations, fei-vrs = Veterinary Regulations, fei-tack = Tack and Equipment (embocaduras, martingalas, protectores, etc.), fei-tack-faq = Tack FAQs, fei-children = Children's Classics Rules.",
         },
       },
       required: ["query"],

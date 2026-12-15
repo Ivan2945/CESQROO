@@ -12,7 +12,10 @@ type EventCard = {
   saturday_date: string | null;
   sunday_date: string | null;
   is_open: boolean;
+  config: { header?: { subtitle?: string } } | null;
 };
+
+const hostOf = (ev: EventCard) => (ev.config?.header?.subtitle ?? "").trim();
 
 function fmtRange(sat: string | null, sun: string | null) {
   const fmt = (d: string) => {
@@ -49,6 +52,7 @@ function ComingSoonCard({ ev }: { ev: EventCard }) {
     >
       <div>
         <h3 className="text-xl font-semibold text-slate-500 dark:text-slate-400">{ev.name}</h3>
+        {hostOf(ev) && <p className="mt-0.5 text-sm font-medium text-slate-400 dark:text-slate-500">{hostOf(ev)}</p>}
         {dates && <p className="mt-0.5 text-sm text-slate-400 dark:text-slate-500">{dates}</p>}
       </div>
       <span className="inline-flex shrink-0 items-center justify-center rounded-full bg-amber-100 px-4 py-1.5 text-sm font-semibold uppercase tracking-wide text-amber-800 dark:bg-amber-950 dark:text-amber-300">
@@ -65,6 +69,7 @@ function UpcomingCard({ ev }: { ev: EventCard }) {
     <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-900 sm:flex-row sm:items-center sm:justify-between">
       <Link href={eventPath(ev.slug, "resultados")} className="group block rounded-lg -m-1 p-1 hover:bg-slate-50 dark:hover:bg-slate-800/50">
         <h3 className="text-xl font-semibold text-slate-900 group-hover:text-emerald-700 dark:text-white dark:group-hover:text-emerald-400">{ev.name}</h3>
+        {hostOf(ev) && <p className="mt-0.5 text-sm font-medium text-slate-600 dark:text-slate-300">{hostOf(ev)}</p>}
         {dates && <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{dates}</p>}
       </Link>
       <div className="flex shrink-0 flex-col gap-2 sm:items-end">
@@ -96,6 +101,7 @@ function PastCard({ ev }: { ev: EventCard }) {
             Finalizado
           </span>
         </div>
+        {hostOf(ev) && <p className="mt-0.5 text-sm font-medium text-slate-600 dark:text-slate-300">{hostOf(ev)}</p>}
         {dates && <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{dates}</p>}
       </Link>
       <Link href={eventPath(ev.slug, "resultados")} className="inline-flex shrink-0 items-center justify-center rounded-lg border border-emerald-300 bg-emerald-50 px-5 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
@@ -126,7 +132,7 @@ export default async function InscripcionesLanding({ searchParams }: { searchPar
 
   let query = supabaseAdmin
     .from("events")
-    .select("id, name, slug, saturday_date, sunday_date, is_open")
+    .select("id, name, slug, saturday_date, sunday_date, is_open, config")
     .order("created_at", { ascending: false });
   if (seriesId) query = query.eq("series_id", seriesId);
   const { data: events } = await query;

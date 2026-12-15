@@ -59,6 +59,8 @@ export type EventConfig = {
     // The "Descuento" flag: percent or flat ($/start) off entry fees, and
     // (optionally) waives the nomination fee.
     discount: { mode: "percent" | "flat"; value: number; waivesNomination: boolean };
+    sectionFeeRules: Record<string, FeeRule>;
+    extempFeeRule: FeeRule;
   };
   // Extra sections only an admin can use for late (extemporáneo) entries.
   extempSections: string[];
@@ -69,6 +71,8 @@ export type EventConfig = {
 };
 
 export type MixedSection = { section: string; speed: number };
+
+export type FeeRule = { mode: "same" | "fixed" | "surcharge"; value: number };
 
 // Sensible starting point used when creating a new event.
 export const TEMPLATE_CONFIG: EventConfig = {
@@ -102,6 +106,8 @@ export const TEMPLATE_CONFIG: EventConfig = {
     nominationExemptExcept: {},
     cancellation: { mode: "credit", fee: 0 },
     discount: { mode: "percent", value: 50, waivesNomination: true },
+    sectionFeeRules: {},
+    extempFeeRule: { mode: "same", value: 0 },
   },
   extempSections: ["Training", "FC"],
   mixedClasses: {},
@@ -299,7 +305,38 @@ function normalizePricing(raw: unknown): EventConfig["pricing"] {
       fee: Number.isFinite(Number(p.cancellation?.fee)) ? Number(p.cancellation?.fee) : 0,
     },
     discount: normalizeDiscount(p.discount),
+    sectionFeeRules: normalizeFeeRules((p as { sectionFeeRules?: unknown }).sectionFeeRules),
+    extempFeeRule: normalizeFeeRule((p as { extempFeeRule?: unknown }).extempFeeRule),
   };
+}
+
+function normalizeFeeRule(raw: unknown): FeeRule {
+  const r = (raw ?? {}) as Record<string, unknown>;
+  const mode = r.mode === "fixed" || r.mode === "surcharge" ? r.mode : "same";
+  const value = Number(r.value);
+  return { mode, value: Number.isFinite(value) && value > 0 ? value : 0 };
+}
+
+function normalizeFeeRules(raw: unknown): Record<string, FeeRule> {
+  if (!raw || typeof raw !== "object") return {};
+  const out: Record<string, FeeRule> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    const rule = normalizeFeeRule(v);
+    if (rule.mode !== "same") out[k] = rule;
+  }
+  return out;
+}
+
+function applyFeeRule(fee: number, rule: FeeRule | undefined): number {
+  if (!rule || rule.mode === "same") return fee;
+  return rule.mode === "fixed" ? rule.value : fee + rule.value;
+}
+
+export function entryFeeForEntry(config: EventConfig, e: { height: string; section?: string | null; is_extemp?: boolean | null }): number {
+  let fee = entryFeeForHeight(config, e.height);
+  if (e.section) fee = applyFeeRule(fee, config.pricing.sectionFeeRules?.[e.section]);
+  if (e.is_extemp) fee = applyFeeRule(fee, config.pricing.extempFeeRule);
+  return fee;
 }
 
 // Normalize the discount, migrating the legacy { entryPercentOff } shape.

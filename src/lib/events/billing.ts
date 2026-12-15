@@ -1,4 +1,4 @@
-import { entryFeeForHeight, type EventConfig } from "@/lib/events/config";
+import { entryFeeForEntry, type EventConfig } from "@/lib/events/config";
 
 export type BillingEntry = {
   id?: string; // event_entries id (used to match per-day NP no-shows)
@@ -93,7 +93,7 @@ export function computeStatement(
     const n = billableDayCount(e);
     if (n === 0) continue; // fully cancelled / all days no-show
     starts += n;
-    const full = n * entryFeeForHeight(config, e.height);
+    const full = n * entryFeeForEntry(config, e);
     entryFeesFull += full;
     if (e.discount) { entryDiscount += full - discounted(full, n); discountStarts += n; }
   }
@@ -143,7 +143,7 @@ export function computeStatement(
     const chargeFor = (e: BillingEntry, n: number) => {
       if (n <= 0) return 0;
       if (cancellation.mode === "no_refund") {
-        const full = n * entryFeeForHeight(config, e.height);
+        const full = n * entryFeeForEntry(config, e);
         return e.discount ? discounted(full, n) : full;
       }
       return n * cancellation.fee;
@@ -205,7 +205,7 @@ export function computeRiderBreakdown(
   const chargeFor = (e: BillingEntry, n: number) => {
     if (n <= 0 || cancellation.mode === "credit") return 0;
     if (cancellation.mode === "no_refund") {
-      const full = n * entryFeeForHeight(config, e.height);
+      const full = n * entryFeeForEntry(config, e);
       return e.discount ? discounted(full, n) : full;
     }
     return n * cancellation.fee;
@@ -213,7 +213,7 @@ export function computeRiderBreakdown(
   const lineAmount = (e: BillingEntry) => {
     if (isCancelled(e)) return chargeFor(e, allDays(e).length);
     const n = billable(e);
-    const full = n * entryFeeForHeight(config, e.height);
+    const full = n * entryFeeForEntry(config, e);
     const net = e.discount ? discounted(full, n) : full;
     return net + chargeFor(e, noShowDays(e).length);
   };

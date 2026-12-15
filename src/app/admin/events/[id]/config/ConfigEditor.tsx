@@ -5,7 +5,7 @@ import { eventPath } from "@/lib/events/slug";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { resolvePointsSectionsByHeight, type EventConfig, type EventStandingsConfig, type MixedSection } from "@/lib/events/config";
+import { resolvePointsSectionsByHeight, type EventConfig, type EventStandingsConfig, type MixedSection, type FeeRule } from "@/lib/events/config";
 import { saveEventConfigAction } from "./actions";
 import { saveSeriesDefaultsAction } from "@/app/admin/circuitos/actions";
 import ApplyCircuitDefaultsButton from "./ApplyCircuitDefaultsButton";
@@ -155,6 +155,8 @@ export default function ConfigEditor({
   const [discountValue, setDiscountValue] = useState(String(initialConfig.pricing.discount.value));
   const [discountWaives, setDiscountWaives] = useState(initialConfig.pricing.discount.waivesNomination);
   const [extempSections, setExtempSections] = useState<string[]>(initialConfig.extempSections);
+  const [sectionFeeRules, setSectionFeeRules] = useState<Record<string, FeeRule>>(initialConfig.pricing.sectionFeeRules ?? {});
+  const [extempFeeRule, setExtempFeeRule] = useState<FeeRule>(initialConfig.pricing.extempFeeRule ?? { mode: "same", value: 0 });
   const [mixedClasses, setMixedClasses] = useState<Record<string, MixedSection[]>>(initialConfig.mixedClasses ?? {});
   function toggleMixed(height: string, on: boolean) {
     const parts = height.split("/").map((x) => x.trim()).filter(Boolean);
@@ -477,6 +479,8 @@ export default function ConfigEditor({
         ),
         cancellation: { mode: cancelMode, fee: Number(cancelFee) || 0 },
         discount: { mode: discountMode, value: Number(discountValue) || 0, waivesNomination: discountWaives },
+        sectionFeeRules: Object.fromEntries(Object.entries(sectionFeeRules).filter(([sec, r]) => extempSections.includes(sec) && r.mode !== "same")),
+        extempFeeRule,
       },
       extempSections,
       mixedClasses: Object.fromEntries(
@@ -1049,6 +1053,42 @@ export default function ConfigEditor({
                 />
               </label>
             ))}
+          </div>
+        </div>
+
+        <div className="mt-4">
+          <h4 className="text-sm font-semibold text-slate-700 dark:text-slate-200">Precios especiales (opcional)</h4>
+          <p className="mb-2 text-xs text-slate-500 dark:text-slate-400">
+            Precio fijo reemplaza el precio de la clase; recargo se suma. Un extemporáneo aplica su regla después de la de Training/FC.
+          </p>
+          <div className="space-y-2">
+            {[...extempSections.map((sec) => ({ key: sec, label: sec, rule: sectionFeeRules[sec] ?? { mode: "same" as const, value: 0 } })), { key: "__extemp", label: "Extemporáneo", rule: extempFeeRule }].map(({ key, label, rule }) => {
+              const setRule = (next: FeeRule) =>
+                key === "__extemp" ? setExtempFeeRule(next) : setSectionFeeRules((prev) => ({ ...prev, [key]: next }));
+              return (
+                <div key={key} className="flex flex-wrap items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
+                  <span className="w-28 shrink-0 font-medium">{label}</span>
+                  <select
+                    value={rule.mode}
+                    onChange={(e) => setRule({ ...rule, mode: e.target.value as FeeRule["mode"] })}
+                    className={input + " dark:border-slate-600 dark:bg-slate-800 dark:text-white"}
+                  >
+                    <option value="same">Precio de la clase</option>
+                    <option value="fixed">Precio fijo</option>
+                    <option value="surcharge">Recargo (+)</option>
+                  </select>
+                  {rule.mode !== "same" && (
+                    <input
+                      type="number"
+                      min={0}
+                      value={rule.value}
+                      onChange={(e) => setRule({ ...rule, value: Number(e.target.value) || 0 })}
+                      className={input + " w-28 dark:border-slate-600 dark:bg-slate-800 dark:text-white"}
+                    />
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
 

@@ -6,7 +6,10 @@ OUT = Path(sys.argv[2] if len(sys.argv) > 2 else "src/lib/rules/data")
 OUT.mkdir(parents=True, exist_ok=True)
 
 DOCS = [
-    {"id": "cesqroo", "source": "CESQROO", "title": "Reglamento CESQROO 2026", "file": "cesqroo.pdf", "mode": "pages"},
+    {"id": "cesqroo-general", "source": "CESQROO", "title": "Reglamento General CESQROO 2027", "file": "cesqroo-general.pdf", "mode": "pages"},
+    {"id": "cesqroo-deportivo", "source": "CESQROO", "title": "Reglamento Deportivo CESQROO 2027", "file": "cesqroo-deportivo.pdf", "mode": "pages"},
+    {"id": "cesqroo-conducta", "source": "CESQROO", "title": "Código de Conducta CESQROO 2027", "file": "cesqroo-conducta.pdf", "mode": "pages"},
+    {"id": "cesqroo-sedes", "source": "CESQROO", "title": "Requisitos para Sedes CESQROO 2027", "file": "cesqroo-sedes.pdf", "mode": "pages"},
     {"id": "fem", "source": "FEM", "title": "Reglamento de Salto FEM 2026", "file": "fem.pdf", "mode": "pages"},
     {"id": "fei-jrs", "source": "FEI", "title": "FEI Jumping Rules 2026", "file": "fei-jrs.txt", "mode": "articles", "start": r"^PREAMBLE\s*$"},
     {"id": "fei-grs", "source": "FEI", "title": "FEI General Regulations 2026", "file": "fei-grs.pdf", "mode": "articles", "start": r"^Article 100\b"},
@@ -44,6 +47,9 @@ def page_chunks(doc):
         text = clean("\n".join(lines))
         if len(text) < 30:
             continue
+        nonblank = [l for l in text.split("\n") if l.strip()]
+        if sum(1 for l in nonblank if re.search(r"\.{6,}", l)) > 0.3 * len(nonblank):
+            continue  # table of contents page
         chunks.append({"id": f"{doc['id']}-p{i}", "doc": doc["id"], "label": f"p. {i}", "page": i, "text": text})
     return chunks
 

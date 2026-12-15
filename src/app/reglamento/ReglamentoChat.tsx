@@ -13,7 +13,7 @@ const EXAMPLES = [
   "¿Cuánto cuesta la inscripción anual al CESQROO?",
   "¿Puedo sumar puntos en dos categorías con el mismo caballo?",
   "¿Cuántas desobediencias eliminan a un binomio?",
-  "¿Qué pasa si no pago la cuota antes de la tercera fecha?",
+  "¿Qué requisitos debe cumplir un club para ser sede?",
 ];
 
 const SOURCE_STYLE: Record<Citation["source"], string> = {

@@ -6,6 +6,7 @@ export { parseFaultShorthand, hasFallMarker, jumpFaults } from "./faults";
 export {
   buildStartList,
   classFormatFromSetup,
+  paramsForSection,
   defaultFormatForHeight,
   formatHasSecondRound,
   formatHasSecondStatus,

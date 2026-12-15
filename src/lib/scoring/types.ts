@@ -33,7 +33,7 @@ export type ScoreInput = {
 // Per-class competition format + its parameters. Time allowances (taSec) are in
 // seconds and are normally precomputed from distance ÷ speed (the caller can use
 // timeAllowed() in formats.ts).
-export type ClassFormat =
+export type BaseClassFormat =
   | { kind: "time_only"; taSec?: number | null } // Cruces: rank by time, no jump faults
   | { kind: "table_a"; taSec: number } // 238 2.1
   | { kind: "table_a_jo"; taSec: number; joTaSec: number } // 238 2.2 (jump-off)
@@ -42,6 +42,8 @@ export type ClassFormat =
   | { kind: "optimum_window"; lowerSec: number; optimumSec: number; upperSec: number } // 40/60cm
   | { kind: "optimum_two_round" } // FEM 7.4 (75cm): rd1 zero-fault advances; rd1 time is rd2 target
   | { kind: "table_c"; faultSeconds?: number }; // 239: each knockdown = N seconds (default 4)
+
+export type ClassFormat = BaseClassFormat & { combined?: boolean; bySection?: Record<string, BaseClassFormat> };
 
 // A scored, ranked result row.
 export type ScoredRow = {

@@ -5,8 +5,8 @@
 // - defaultFormatForHeight / defaultParams: pre-fill a class the way CESQROO
 //   runs each height.
 
-import { drawOrder, type ExportEntry } from "@/lib/events/exportWorkbook";
-import type { ClassFormat } from "./types";
+import { drawOrderBySection, type ExportEntry } from "@/lib/events/exportWorkbook";
+import type { BaseClassFormat, ClassFormat } from "./types";
 
 export type FormatKind = ClassFormat["kind"];
 
@@ -35,7 +35,8 @@ export function buildStartList(
   entries: EntryForScoring[],
   height: string,
   day: string,
-  startNo = 1
+  startNo = 1,
+  sectionOrder: string[] = []
 ): StartListItem[] {
   const inClass = entries.filter((e) => e.height === height && (e.days || []).includes(day));
   const ex = inClass.map((e) => ({
@@ -48,7 +49,7 @@ export function buildStartList(
     horseKey: e.horseKey || e.horse,
     entryId: e.id,
   }));
-  const ordered = drawOrder(ex as ExportEntry[]) as (ExportEntry & { entryId: string })[];
+  const ordered = drawOrderBySection(ex as ExportEntry[], sectionOrder) as (ExportEntry & { entryId: string })[];
   return ordered.map((e, i) => ({
     entryId: e.entryId,
     no: startNo + i,
@@ -59,7 +60,23 @@ export function buildStartList(
 }
 
 // Build an engine ClassFormat from a stored setup (format kind + numeric params).
-export function classFormatFromSetup(format: string, p: Record<string, number> = {}): ClassFormat {
+export function paramsForSection(p: Record<string, number>, section: string): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const [k, v] of Object.entries(p)) if (!k.includes("@")) out[k] = v;
+  const suffix = `@${section}`;
+  for (const [k, v] of Object.entries(p)) if (k.endsWith(suffix)) out[k.slice(0, -suffix.length)] = v;
+  return out;
+}
+
+export function classFormatFromSetup(format: string, p: Record<string, number> = {}, mixedSections: string[] = []): ClassFormat {
+  const base = baseFormatFromSetup(format, p);
+  if (mixedSections.length < 2) return base;
+  const bySection: Record<string, BaseClassFormat> = {};
+  for (const s of mixedSections) bySection[s] = baseFormatFromSetup(format, paramsForSection(p, s));
+  return { ...base, combined: true, bySection };
+}
+
+function baseFormatFromSetup(format: string, p: Record<string, number> = {}): BaseClassFormat {
   const n = (v: number | undefined, d = 0) => (Number.isFinite(v as number) ? (v as number) : d);
   switch (format) {
     case "time_only":

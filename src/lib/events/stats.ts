@@ -1,6 +1,6 @@
 import type { EventConfig } from "./config";
-import { dayHeightOrder } from "./config";
-import { defaultFormatForHeight } from "@/lib/scoring/portal";
+import { dayHeightOrder, mixedSectionNames } from "./config";
+import { defaultFormatForHeight, paramsForSection } from "@/lib/scoring/portal";
 import { parseFaultShorthand, hasFallMarker } from "@/lib/scoring/faults";
 import { activeById, resultsByKey, resultFor, isNP, classRoster, type CountEntry, type CountResult, type CountSetup } from "./classCounts";
 import { riderKeyOf, horseKeyOf } from "@/lib/events/uniqueCounts";
@@ -185,7 +185,8 @@ export function computeEventStats(
       const roster = classRoster(day, height, activeMap, valid, setup);
       if (roster.length === 0) continue;
       const format = setup?.format || defaultFormatForHeight(height);
-      const p = (setup?.params ?? {}) as Record<string, number>;
+      const baseParams = (setup?.params ?? {}) as Record<string, number>;
+      const mixed = mixedSectionNames(config, height);
 
       let starts = 0;
       let clears = 0;
@@ -201,6 +202,8 @@ export function computeEventStats(
         if (hk) dayHorses.add(hk);
         if (!r) continue;
         if (isDnf(r.r1_status) || isDnf(r.r2_status)) eliminations += 1;
+        const sec = se?.section ?? "";
+        const p = mixed.includes(sec) ? paramsForSection(baseParams, sec) : baseParams;
 
         switch (format) {
           case "time_only":

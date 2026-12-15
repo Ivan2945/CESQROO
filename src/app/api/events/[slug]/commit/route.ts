@@ -1,6 +1,6 @@
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { isAdminApi } from "@/lib/auth/isAdminApi";
-import { normalizeConfig, dayHeightOrder } from "@/lib/events/config";
+import { normalizeConfig, dayHeightOrder, mixedSectionNames } from "@/lib/events/config";
 import { buildStartList, defaultFormatForHeight, type EntryForScoring } from "@/lib/scoring/portal";
 
 export const runtime = "nodejs";
@@ -109,7 +109,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     const { data: existing } = await supabaseAdmin.from("event_class_setup").select("id, height").eq("event_id", event.id).eq("day", day);
     const existingByHeight = new Map((existing ?? []).map((r) => [r.height, r.id]));
     for (const height of config.heights) {
-      const list = buildStartList(entries, height, day, 1);
+      const list = buildStartList(entries, height, day, 1, mixedSectionNames(config, height));
       if (list.length === 0) continue;
       const start_order = list.map((x) => ({ entry_id: x.entryId, no: x.no }));
       const id = existingByHeight.get(height);

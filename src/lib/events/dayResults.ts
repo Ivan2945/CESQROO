@@ -1,5 +1,5 @@
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { normalizeConfig, activeHeightsForDay, startNumberForDay } from "@/lib/events/config";
+import { normalizeConfig, activeHeightsForDay, startNumberForDay, mixedSectionNames } from "@/lib/events/config";
 import { scoreClass } from "@/lib/scoring/formats";
 import { classFormatFromSetup, defaultFormatForHeight } from "@/lib/scoring/portal";
 import type { ScoreInput } from "@/lib/scoring/types";
@@ -76,7 +76,7 @@ export async function computeDayResults(
     const setup = setupByHeight.get(height);
     const format = setup?.format || defaultFormatForHeight(height);
     const params = (setup?.params ?? {}) as Record<string, number>;
-    const fmt = classFormatFromSetup(format, params);
+    const fmt = classFormatFromSetup(format, params, mixedSectionNames(config, height));
     const isIdeal = format === "optimum_window";
 
     const done = inClass.filter((e) => hasResult(e.id));
@@ -119,7 +119,7 @@ export async function computeDayResults(
     });
     rows.sort(
       (a, b) =>
-        (a.section || "").localeCompare(b.section || "") ||
+        (fmt.combined ? 0 : (a.section || "").localeCompare(b.section || "")) ||
         grpRank(a.place, a.status) - grpRank(b.place, b.status) ||
         (a.place ?? 1e9) - (b.place ?? 1e9)
     );

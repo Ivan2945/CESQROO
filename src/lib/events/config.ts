@@ -65,7 +65,10 @@ export type EventConfig = {
   // Optional per-event standings override (championship points). Omitted scopes
   // inherit the series defaults.
   standings?: EventStandingsConfig;
+  mixedClasses: Record<string, MixedSection[]>;
 };
+
+export type MixedSection = { section: string; speed: number };
 
 // Sensible starting point used when creating a new event.
 export const TEMPLATE_CONFIG: EventConfig = {
@@ -101,6 +104,7 @@ export const TEMPLATE_CONFIG: EventConfig = {
     discount: { mode: "percent", value: 50, waivesNomination: true },
   },
   extempSections: ["Training", "FC"],
+  mixedClasses: {},
 };
 
 // Coerce an arbitrary stored value into a complete, safe EventConfig.
@@ -162,7 +166,46 @@ export function normalizeConfig(raw: unknown): EventConfig {
     pricing: normalizePricing(c.pricing),
     extempSections: Array.isArray(c.extempSections) ? c.extempSections.map(String) : ["Training", "FC"],
     standings: normalizeEventStandings((c as { standings?: unknown }).standings),
+    mixedClasses: normalizeMixedClasses((c as { mixedClasses?: unknown }).mixedClasses),
   };
+}
+
+function normalizeMixedClasses(raw: unknown): Record<string, MixedSection[]> {
+  if (!raw || typeof raw !== "object") return {};
+  const out: Record<string, MixedSection[]> = {};
+  for (const [h, list] of Object.entries(raw as Record<string, unknown>)) {
+    if (!Array.isArray(list)) continue;
+    const seen = new Set<string>();
+    const secs: MixedSection[] = [];
+    for (const item of list) {
+      const o = (item ?? {}) as Record<string, unknown>;
+      const section = typeof o.section === "string" ? o.section.trim() : "";
+      const speed = Number(o.speed);
+      if (!section || seen.has(section)) continue;
+      seen.add(section);
+      secs.push({ section, speed: Number.isFinite(speed) && speed > 0 ? speed : 0 });
+    }
+    if (secs.length >= 2) out[h] = secs;
+  }
+  return out;
+}
+
+export function mixedSectionsFor(config: Pick<EventConfig, "mixedClasses">, height: string): MixedSection[] {
+  const list = config.mixedClasses?.[height] ?? [];
+  return list.length >= 2 ? list : [];
+}
+
+export function mixedSectionNames(config: Pick<EventConfig, "mixedClasses">, height: string): string[] {
+  return mixedSectionsFor(config, height).map((m) => m.section);
+}
+
+export function mixedSectionOrderByHeight(config: Pick<EventConfig, "mixedClasses">): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const h of Object.keys(config.mixedClasses ?? {})) {
+    const names = mixedSectionNames(config, h);
+    if (names.length) out[h] = names;
+  }
+  return out;
 }
 
 // Preserve + sanitize the per-event standings override. Returns undefined when
@@ -209,6 +252,7 @@ export function defaultPointsSectionsByHeight(config: EventConfig): Record<strin
   for (const h of config.heights) {
     const secs = [...base];
     if (has("Libre") && libreHeights.has(h)) secs.push("Libre");
+    for (const m of mixedSectionNames(config, h)) if (!secs.includes(m)) secs.push(m);
     out[h] = secs;
   }
   return out;

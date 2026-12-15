@@ -1,5 +1,5 @@
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { normalizeConfig, activeHeightsForDay, startNumberForDay } from "@/lib/events/config";
+import { normalizeConfig, activeHeightsForDay, startNumberForDay, mixedSectionOrderByHeight } from "@/lib/events/config";
 import { buildClassesOrdered, type ExportEntry } from "@/lib/events/exportWorkbook";
 import { buildDayPdf } from "@/lib/events/exportPdf";
 
@@ -95,7 +95,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   const activeSet = new Set(activeHeights);
   const dayEntries = entries.filter((e) => activeSet.has(e.height));
   const startNumber = startNumberForDay(config, dayState, day);
-  const classes = buildClassesOrdered(dayEntries, activeHeights, startNumber, orderByHeight, true);
+  const classes = buildClassesOrdered(dayEntries, activeHeights, startNumber, orderByHeight, true, mixedSectionOrderByHeight(config));
 
   const pdf = await buildDayPdf({
     eventName: event.name,

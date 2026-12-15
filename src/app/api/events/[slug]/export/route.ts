@@ -1,6 +1,6 @@
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { canManageEventSlug } from "@/lib/auth/eventAccess";
-import { normalizeConfig, activeHeightsForDay, startNumberForDay } from "@/lib/events/config";
+import { normalizeConfig, activeHeightsForDay, startNumberForDay, mixedSectionOrderByHeight } from "@/lib/events/config";
 import { buildDayWorkbook, type ExportEntry } from "@/lib/events/exportWorkbook";
 
 export const runtime = "nodejs";
@@ -81,6 +81,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     entries: dayEntries,
     startNumber,
     orderByHeight,
+    sectionOrderByHeight: mixedSectionOrderByHeight(config),
   });
   const filename = `${safeFilename(event.name)} - ${safeFilename(day)}.xlsx`;
 

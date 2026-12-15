@@ -11,7 +11,7 @@
 //              season:{basis:"registered",per_day_cap:"first_class"} } }
 
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { normalizeConfig, scopeDays, resolvePointsSectionsByHeight, dayHeightOrder } from "@/lib/events/config";
+import { normalizeConfig, scopeDays, resolvePointsSectionsByHeight, dayHeightOrder, mixedSectionNames } from "@/lib/events/config";
 import { classFormatFromSetup, defaultFormatForHeight, formatHasSecondRound } from "@/lib/scoring/portal";
 import { parseFaultShorthand, hasFallMarker } from "@/lib/scoring/faults";
 import {
@@ -167,7 +167,7 @@ async function loadClasses(eventIds: string[]): Promise<ClassForStandings[]> {
 
         const setup = setupOf(eid, height, day);
         const fmtKind = setup?.format || defaultFormatForHeight(height);
-        const fmt = classFormatFromSetup(fmtKind, (setup?.params ?? {}) as Record<string, number>);
+        const fmt = classFormatFromSetup(fmtKind, (setup?.params ?? {}) as Record<string, number>, mixedSectionNames(cfg, height));
         const hasR2 = formatHasSecondRound(fmtKind);
 
         // Running order within the class -> "first horse" tie-break for the cap.

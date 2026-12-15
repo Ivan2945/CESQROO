@@ -1,6 +1,7 @@
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { scoreClass } from "@/lib/scoring/formats";
-import { classFormatFromSetup, defaultFormatForHeight } from "@/lib/scoring/portal";
+import { classFormatFromSetup, defaultFormatForHeight, paramsForSection } from "@/lib/scoring/portal";
+import { normalizeConfig, mixedSectionNames } from "@/lib/events/config";
 import type { ScoreInput } from "@/lib/scoring/types";
 import { parseFaultShorthand, hasFallMarker } from "@/lib/scoring/faults";
 
@@ -20,7 +21,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   if (!height || !day) return Response.json({ error: "Falta height o day." }, { status: 400 });
 
   const { data: event } = await supabaseAdmin
-    .from("events").select("id, name, slug").eq("slug", slug).single();
+    .from("events").select("id, name, slug, config").eq("slug", slug).single();
   if (!event) return Response.json({ error: "Evento no encontrado." }, { status: 404 });
 
   const [{ data: ent }, { data: setupRow }, { data: results }] = await Promise.all([
@@ -55,7 +56,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   };
   const format = setupRow?.format || defaultFormatForHeight(height);
   const setupParams = (setupRow?.params ?? {}) as Record<string, number>;
-  const fmt = classFormatFromSetup(format, setupParams);
+  const mixed = mixedSectionNames(normalizeConfig(event.config), height);
+  const fmt = classFormatFromSetup(format, setupParams, mixed);
 
   // Order: ONLY the committed draw carries numbers. Before commit we show a
   // number-less roster (no premature start numbers leaking to the public).
@@ -102,9 +104,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
     return x == null ? null : hasFallMarker(f ?? "") ? x + 6 : x;
   };
   // Per-round time allowances (for per-phase TOTAL faults = jump + time penalty).
-  const taN = (k: string) => Number(setupParams[k]) || 0;
-  const ta1 = format === "table_a_jo" ? taN("taSec") : taN("ta1Sec");
-  const ta2 = format === "table_a_jo" ? taN("joTaSec") : taN("ta2Sec");
+  const taFor = (section: string) => {
+    const pp = mixed.includes(section) ? paramsForSection(setupParams, section) : setupParams;
+    const taN = (k: string) => Number(pp[k]) || 0;
+    return { ta1: format === "table_a_jo" ? taN("taSec") : taN("ta1Sec"), ta2: format === "table_a_jo" ? taN("joTaSec") : taN("ta2Sec") };
+  };
   const noTimePen = format === "optimum_two_round" || format === "optimum_window";
   const timeOver = (t: number | null, ta: number) => (t != null && ta > 0 && t > ta ? Math.ceil(t - ta) : 0);
 
@@ -131,6 +135,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
       const t1 = r ? eff(r.r1_time, r.r1_faults) : null;
       const t2 = r ? eff(r.r2_time, r.r2_faults) : null;
       const r2done = !cancelled && hasR2 && t2 != null;
+      const { ta1, ta2 } = taFor(o.section || "");
       const tp1 = cancelled || noTimePen ? 0 : timeOver(t1, ta1);
       const tp2 = r2done && !noTimePen ? timeOver(t2, ta2) : 0;
       return {
@@ -166,7 +171,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   const ranking = showRanking
     ? dataRows.sort(
         (a, b) =>
-          (a.section || "").localeCompare(b.section || "") ||
+          (fmt.combined ? 0 : (a.section || "").localeCompare(b.section || "")) ||
           grp(a) - grp(b) ||
           (a.place ?? 1e9) - (b.place ?? 1e9) ||
           (orderIdx.get(a.entryId) ?? 0) - (orderIdx.get(b.entryId) ?? 0)

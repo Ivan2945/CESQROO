@@ -104,6 +104,13 @@ export function drawOrder(entries: ExportEntry[]): ExportEntry[] {
   return best;
 }
 
+export function drawOrderBySection(entries: ExportEntry[], sectionOrder: string[] = []): ExportEntry[] {
+  if (sectionOrder.length < 2) return drawOrder(entries);
+  const groups = sectionOrder.map((sec) => entries.filter((e) => (e.section || "") === sec));
+  const rest = entries.filter((e) => !sectionOrder.includes(e.section || ""));
+  return [...groups, rest].flatMap((g) => drawOrder(g));
+}
+
 export type ClassBlock = { index: number; height: string; order: ExportEntry[] };
 export type Variant = "impresion" | "results" | "steward";
 
@@ -175,7 +182,7 @@ function renderSheet(ws: ExcelJS.Worksheet, classes: ClassBlock[], variant: Vari
 
 // Group entries by height, order classes (all requested heights included even
 // when empty), and draw the start order for each. Shared by Excel + PDF.
-export function buildClasses(entries: ExportEntry[], orderedHeights: string[], startNumber = 1): ClassBlock[] {
+export function buildClasses(entries: ExportEntry[], orderedHeights: string[], startNumber = 1, sectionOrderByHeight: Record<string, string[]> = {}): ClassBlock[] {
   const byHeight = new Map<string, ExportEntry[]>();
   for (const e of entries) {
     const arr = byHeight.get(e.height) ?? [];
@@ -186,7 +193,7 @@ export function buildClasses(entries: ExportEntry[], orderedHeights: string[], s
   const sequence: string[] = [];
   for (const h of orderedHeights) if (!seen.has(h)) { sequence.push(h); seen.add(h); }
   for (const h of byHeight.keys()) if (!seen.has(h)) { sequence.push(h); seen.add(h); }
-  return sequence.map((h, i) => ({ index: startNumber + i, height: h, order: drawOrder(byHeight.get(h) ?? []) }));
+  return sequence.map((h, i) => ({ index: startNumber + i, height: h, order: drawOrderBySection(byHeight.get(h) ?? [], sectionOrderByHeight[h]) }));
 }
 
 // Like buildClasses, but honors a committed start order per height (entryId list)
@@ -215,7 +222,8 @@ export function buildClassesOrdered(
   orderedHeights: string[],
   startNumber: number,
   orderByHeight: Map<string, { entryId: string; no: number | string }[]>,
-  sortByNumber = false
+  sortByNumber = false,
+  sectionOrderByHeight: Record<string, string[]> = {}
 ): ClassBlock[] {
   const byHeight = new Map<string, ExportEntry[]>();
   for (const e of entries) {
@@ -239,7 +247,7 @@ export function buildClassesOrdered(
         ? withNo.sort((a, b) => compareStartNo(a.startNo, b.startNo))
         : withNo.sort((a, b) => (pos.get(a.entryId ?? "") ?? 1e9) - (pos.get(b.entryId ?? "") ?? 1e9));
     } else {
-      order = drawOrder(list);
+      order = drawOrderBySection(list, sectionOrderByHeight[h]);
     }
     return { index: startNumber + i, height: h, order };
   });
@@ -252,10 +260,11 @@ export async function buildDayWorkbook(opts: {
   entries: ExportEntry[];
   startNumber?: number; // first Prueba number (for continuous numbering across days)
   orderByHeight?: Map<string, { entryId: string; no: number | string }[]>; // committed start order per height
+  sectionOrderByHeight?: Record<string, string[]>;
 }): Promise<Buffer> {
   const classes = opts.orderByHeight
-    ? buildClassesOrdered(opts.entries, opts.orderedHeights, opts.startNumber ?? 1, opts.orderByHeight)
-    : buildClasses(opts.entries, opts.orderedHeights, opts.startNumber ?? 1);
+    ? buildClassesOrdered(opts.entries, opts.orderedHeights, opts.startNumber ?? 1, opts.orderByHeight, false, opts.sectionOrderByHeight)
+    : buildClasses(opts.entries, opts.orderedHeights, opts.startNumber ?? 1, opts.sectionOrderByHeight);
 
   const wb = new ExcelJS.Workbook();
   wb.creator = "CESQROO";

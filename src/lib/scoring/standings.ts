@@ -80,6 +80,8 @@ export type Championship = {
 
 // ---------------------------------------------------------------------------
 
+export const COMBINED_LABEL = "General";
+
 const strip = (e: StandingEntryInput): ScoreInput => ({ id: e.id, section: e.section, r1: e.r1, r2: e.r2 });
 
 function sectionsForHeight(classes: ClassForStandings[], height: string, rule: StandingsRule): string[] {
@@ -166,13 +168,23 @@ export function computeStandings(classes: ClassForStandings[], rule: StandingsRu
   const binomioRiders = new Set(rule.binomio_riders ?? []);
   const isRiderHeight = (h: string, s: string) => riderHeights.has(h) && s === riderSection;
 
+  const poolsFor = (cls: ClassForStandings): { label: string; sections: string[] }[] => {
+    const scoring = sectionsByHeight.get(cls.height) ?? [];
+    if (cls.format.combined && cls.format.bySection) {
+      const mixed = scoring.filter((s) => cls.format.bySection![s]);
+      return mixed.length ? [{ label: COMBINED_LABEL, sections: mixed }] : [];
+    }
+    return scoring.map((s) => ({ label: s, sections: [s] }));
+  };
+
   // 1) Per (class × scored-section × entry) participation records.
   const parts: Participation[] = [];
+  const labelsByHeight = new Map<string, string[]>();
   for (const cls of classes) {
-    for (const section of sectionsByHeight.get(cls.height) ?? []) {
+    for (const { label: section, sections: poolSections } of poolsFor(cls)) {
       const riderHeight = isRiderHeight(cls.height, section);
       const byRider = (e: StandingEntryInput) => riderHeight && !binomioRiders.has(e.riderKey);
-      const inSection = cls.entries.filter((e) => e.section === section);
+      const inSection = cls.entries.filter((e) => poolSections.includes(e.section));
       if (inSection.length === 0) continue;
 
       const eligible = (e: StandingEntryInput) => riderHeight || rule.eligibility !== "circuit" || !!e.circuit;
@@ -182,7 +194,9 @@ export function computeStandings(classes: ClassForStandings[], rule: StandingsRu
       if (rankPool.length === 0) continue;
 
       const scored = scoreClass(cls.format, rankPool.map(strip));
-      const pts = sectionPoints(scored); // entryId -> points
+      const pts = sectionPoints(cls.format.combined ? scored.map((r) => ({ ...r, section })) : scored);
+      const labels = labelsByHeight.get(cls.height) ?? labelsByHeight.set(cls.height, []).get(cls.height)!;
+      if (!labels.includes(section)) labels.push(section);
       const rankById = new Map(scored.map((s) => [s.id, s.rankSection ?? null])); // entryId -> section placing
       for (const e of rankPool) {
         if (!eligible(e)) continue;
@@ -251,7 +265,7 @@ export function computeStandings(classes: ClassForStandings[], rule: StandingsRu
   // 4) One ranked championship per (height × section), in a stable order.
   const out: Championship[] = [];
   for (const h of heights) {
-    for (const section of sectionsByHeight.get(h) ?? []) {
+    for (const section of labelsByHeight.get(h) ?? []) {
       const gk = `${h}|${section}`;
       const rows = groups.get(gk);
       if (rows) out.push({ height: h, section, entity: groupEntity.get(gk) ?? "binomio", rows: rankRows([...rows.values()]) });

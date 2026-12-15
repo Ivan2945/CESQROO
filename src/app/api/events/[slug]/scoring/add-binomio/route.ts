@@ -1,5 +1,6 @@
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { isAdminApi } from "@/lib/auth/isAdminApi";
+import { normalizeConfig, mixedSectionNames } from "@/lib/events/config";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -37,6 +38,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   const { data: event } = await supabaseAdmin.from("events").select("id, config").eq("slug", slug).single();
   if (!event) return Response.json({ error: "Evento no encontrado." }, { status: 404 });
   const extempSections: string[] = Array.isArray(event.config?.extempSections) ? event.config.extempSections : ["Training", "FC"];
+  const mixedSections = mixedSectionNames(normalizeConfig(event.config), b.height);
 
   // Idempotency: if this client-generated entry already exists (a re-sync),
   // do nothing — avoids duplicate riders/horses on retry.
@@ -123,6 +125,21 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       if (extempSections.includes(b.section)) {
         const maxNum = existing.reduce((m, o) => { const n = Number(o.no); return Number.isFinite(n) && n > m ? n : m; }, 0);
         start_order = [...existing, { entry_id: entry.id, no: maxNum + 1 }];
+      } else if (mixedSections.includes(b.section)) {
+        const { data: groupRows } = await supabaseAdmin
+          .from("event_entries").select("id, section").in("id", existing.map((o) => o.entry_id));
+        const sectionOf = new Map((groupRows ?? []).map((r) => [r.id, r.section as string]));
+        const groupIdx = mixedSections.indexOf(b.section);
+        const at = existing.findIndex((o) => {
+          const i = mixedSections.indexOf(sectionOf.get(o.entry_id) ?? "");
+          return i < 0 || i >= groupIdx;
+        });
+        const insertAt = at < 0 ? existing.length : at;
+        const anchor = existing[insertAt];
+        const baseNo = anchor ? String(anchor.no).replace(/[A-Za-z]+$/, "") : String(existing.reduce((m, o) => { const n = parseInt(String(o.no), 10); return Number.isFinite(n) && n > m ? n : m; }, 0) + 1);
+        const letter = existing.filter((o) => new RegExp(`^${baseNo}[A-Za-z]+$`).test(String(o.no))).length;
+        const label = anchor ? `${baseNo}${String.fromCharCode(65 + letter)}` : baseNo;
+        start_order = [...existing.slice(0, insertAt), { entry_id: entry.id, no: label }, ...existing.slice(insertAt)];
       } else {
         const frontLetter = existing.filter((o) => /^1[A-Za-z]+$/.test(String(o.no))).length;
         start_order = [{ entry_id: entry.id, no: `1${String.fromCharCode(65 + frontLetter)}` }, ...existing];

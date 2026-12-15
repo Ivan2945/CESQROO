@@ -5,7 +5,7 @@ import { eventPath } from "@/lib/events/slug";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { resolvePointsSectionsByHeight, type EventConfig, type EventStandingsConfig } from "@/lib/events/config";
+import { resolvePointsSectionsByHeight, type EventConfig, type EventStandingsConfig, type MixedSection } from "@/lib/events/config";
 import { saveEventConfigAction } from "./actions";
 import { saveSeriesDefaultsAction } from "@/app/admin/circuitos/actions";
 import ApplyCircuitDefaultsButton from "./ApplyCircuitDefaultsButton";
@@ -155,6 +155,35 @@ export default function ConfigEditor({
   const [discountValue, setDiscountValue] = useState(String(initialConfig.pricing.discount.value));
   const [discountWaives, setDiscountWaives] = useState(initialConfig.pricing.discount.waivesNomination);
   const [extempSections, setExtempSections] = useState<string[]>(initialConfig.extempSections);
+  const [mixedClasses, setMixedClasses] = useState<Record<string, MixedSection[]>>(initialConfig.mixedClasses ?? {});
+  function toggleMixed(height: string, on: boolean) {
+    setMixedClasses((prev) => {
+      const out = { ...prev };
+      if (on) out[height] = (sectionsByHeight[height] ?? []).map((section) => ({ section, speed: 350 }));
+      else delete out[height];
+      return out;
+    });
+  }
+  function setMixedSpeed(height: string, idx: number, speed: number) {
+    setMixedClasses((prev) => ({ ...prev, [height]: (prev[height] ?? []).map((m, i) => (i === idx ? { ...m, speed } : m)) }));
+  }
+  function moveMixed(height: string, idx: number) {
+    setMixedClasses((prev) => {
+      const list = [...(prev[height] ?? [])];
+      if (idx <= 0 || idx >= list.length) return prev;
+      [list[idx - 1], list[idx]] = [list[idx], list[idx - 1]];
+      return { ...prev, [height]: list };
+    });
+  }
+  function syncMixedSections(height: string) {
+    setMixedClasses((prev) => {
+      if (!prev[height]) return prev;
+      const allowed = sectionsByHeight[height] ?? [];
+      const kept = prev[height].filter((m) => allowed.includes(m.section));
+      const added = allowed.filter((s) => !kept.some((m) => m.section === s)).map((section) => ({ section, speed: 350 }));
+      return { ...prev, [height]: [...kept, ...added] };
+    });
+  }
   // Region + circuit (series) assignment
   const initialRegionId = initialSeriesId ? series.find((s) => s.id === initialSeriesId)?.region_id ?? "" : "";
   const [regionId, setRegionId] = useState(initialRegionId);
@@ -442,6 +471,12 @@ export default function ConfigEditor({
         discount: { mode: discountMode, value: Number(discountValue) || 0, waivesNomination: discountWaives },
       },
       extempSections,
+      mixedClasses: Object.fromEntries(
+        Object.entries(mixedClasses)
+          .filter(([h]) => heights.includes(h))
+          .map(([h, list]) => [h, list.filter((m) => (sectionsByHeight[h] ?? []).includes(m.section))])
+          .filter(([, list]) => (list as MixedSection[]).length >= 2)
+      ),
       standings: buildStandings(),
     };
     const res = mode === "series" && seriesDefaultsId
@@ -714,6 +749,59 @@ export default function ConfigEditor({
               })}
             </tbody>
           </table>
+        </div>
+      </section>
+
+      <section className={card + " dark:border-slate-700 dark:bg-slate-900"}>
+        <h3 className={h2 + " dark:text-white"}>Pruebas mixtas</h3>
+        <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">
+          Una prueba mixta se inscribe por sección (p. ej. 1.20m o 1.30m) pero se juzga junta: la lista de salida corre cada sección en el orden indicado, cada sección tiene su propia velocidad (tiempo permitido) y la clasificación y premiación son generales. Use como secciones de la prueba las alturas que se corren (agréguelas en Secciones y márquelas arriba).
+        </p>
+        <div className="space-y-3">
+          {heights.filter((h) => (sectionsByHeight[h] ?? []).length >= 2 || mixedClasses[h]).map((h) => {
+            const list = mixedClasses[h];
+            return (
+              <div key={h} className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+                <label className="flex items-center gap-2 text-sm font-medium text-slate-900 dark:text-white">
+                  <input type="checkbox" className="accent-blue-600" checked={!!list} onChange={(e) => toggleMixed(h, e.target.checked)} />
+                  {h}
+                  {list && (
+                    <button type="button" onClick={() => syncMixedSections(h)} className="ml-auto text-xs font-normal text-blue-600 hover:underline dark:text-blue-400">
+                      Actualizar secciones
+                    </button>
+                  )}
+                </label>
+                {list && (
+                  <ol className="mt-2 space-y-2">
+                    {list.map((m, i) => (
+                      <li key={m.section} className="flex flex-wrap items-center gap-3 text-sm text-slate-700 dark:text-slate-300">
+                        <span className="w-6 text-right font-semibold">{i + 1}.</span>
+                        <span className="w-28 font-medium text-slate-900 dark:text-white">{m.section}</span>
+                        <label className="flex items-center gap-2">
+                          Velocidad (m/min)
+                          <input
+                            type="number"
+                            min={0}
+                            value={m.speed}
+                            onChange={(e) => setMixedSpeed(h, i, Number(e.target.value) || 0)}
+                            className={input + " w-24 dark:border-slate-600 dark:bg-slate-800 dark:text-white"}
+                          />
+                        </label>
+                        {i > 0 && (
+                          <button type="button" onClick={() => moveMixed(h, i)} className="rounded border border-slate-300 px-2 py-0.5 text-xs dark:border-slate-600">
+                            ↑ Correr antes
+                          </button>
+                        )}
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </div>
+            );
+          })}
+          {heights.every((h) => (sectionsByHeight[h] ?? []).length < 2 && !mixedClasses[h]) && (
+            <p className="text-xs text-slate-500 dark:text-slate-400">Ninguna altura tiene 2 o más secciones marcadas.</p>
+          )}
         </div>
       </section>
 

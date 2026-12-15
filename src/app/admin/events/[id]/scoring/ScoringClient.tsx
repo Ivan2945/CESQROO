@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Combobox } from "@/app/signup/[slug]/Combobox";
 import {
   scoreClass,
@@ -8,6 +8,7 @@ import {
   parseFaultShorthand,
   hasFallMarker,
   classFormatFromSetup,
+  paramsForSection,
   defaultFormatForHeight,
   buildStartList,
   formatHasSecondRound,
@@ -31,7 +32,7 @@ import {
   type ResultRow,
 } from "@/lib/scoring/store";
 import { activeById, resultsByKey, classCount, type CountEntry, type CountResult, type CountSetup } from "@/lib/events/classCounts";
-import { activeHeightsForDay, dayHeightOrder } from "@/lib/events/config";
+import { activeHeightsForDay, dayHeightOrder, mixedSectionsFor, type MixedSection } from "@/lib/events/config";
 import { FarmtekPanel } from "./FarmtekPanel";
 
 const STATUSES = ["OK", "NP", "EL", "RT", "FC", "T"];
@@ -86,6 +87,35 @@ function defaultParams(format: string): Record<string, number> {
     case "table_c": return { tc_d: 550, faultSeconds: 4 };
     default: return {};
   }
+}
+
+const MIXED_TA_KEYS: Record<string, string[]> = {
+  table_a: ["taSec"],
+  table_a_jo: ["taSec", "joTaSec"],
+  two_phase: ["ta1Sec", "ta2Sec"],
+  two_phase_special: ["ta1Sec", "ta2Sec"],
+};
+
+function recalcMixed(p: Record<string, number>, key: string, mixed: MixedSection[]): Record<string, number> {
+  const next = { ...p };
+  const d = next[`${key}_d`] ?? 0;
+  mixed.forEach((m, i) => {
+    const c = next[`${key}_c@${m.section}`] ?? m.speed;
+    next[`${key}_c@${m.section}`] = c;
+    next[`${key}@${m.section}`] = ceilTA(d, c);
+    if (i === 0) { next[`${key}_c`] = c; next[key] = next[`${key}@${m.section}`]; }
+  });
+  return next;
+}
+
+function withMixedDefaults(format: string, p: Record<string, number>, mixed: MixedSection[]): Record<string, number> {
+  if (mixed.length < 2) return p;
+  let next = p;
+  for (const key of MIXED_TA_KEYS[format] ?? []) {
+    if (mixed.every((m) => next[`${key}@${m.section}`] != null)) continue;
+    next = recalcMixed(next, key, mixed);
+  }
+  return next;
 }
 
 export default function ScoringClient({ slug, eventName }: { slug: string; eventName: string }) {
@@ -262,8 +292,14 @@ function ClassScoring({ slug, boot, height, day, onBack, onSetupSaved }: {
   slug: string; boot: BootstrapData; height: string; day: string; onBack: () => void; onSetupSaved: (b: BootstrapData) => void;
 }) {
   const existing = boot.setups.find((s) => s.height === height && s.day === day);
+  const mixed = useMemo(() => mixedSectionsFor(boot.config, height), [boot.config, height]);
+  const mixedNames = useMemo(() => mixed.map((m) => m.section), [mixed]);
   const [format, setFormat] = useState<string>(existing?.format || defaultFormatForHeight(height));
-  const [params, setParams] = useState<Record<string, number>>(existing?.params && Object.keys(existing.params).length ? existing.params : defaultParams(existing?.format || defaultFormatForHeight(height)));
+  const [params, setParams] = useState<Record<string, number>>(() => {
+    const f = existing?.format || defaultFormatForHeight(height);
+    const base = existing?.params && Object.keys(existing.params).length ? existing.params : defaultParams(f);
+    return withMixedDefaults(f, base, mixedSectionsFor(boot.config, height));
+  });
   const [rows, setRows] = useState<Row[]>([]);
   const [lastId, setLastId] = useState<string | null>(null);
   const [savedMsg, setSavedMsg] = useState("");
@@ -417,7 +453,7 @@ function ClassScoring({ slug, boot, height, day, onBack, onSetupSaved }: {
               .map((e) => ({ entryId: e.id, no: "" as number | string, rider: e.rider || "", horse: e.horse || "", section: e.section || "" }));
             return [...extra, ...drawn];
           })()
-        : buildStartList(boot.entries, height, day, 1);
+        : buildStartList(boot.entries, height, day, 1, mixedSectionsFor(boot.config, height).map((m) => m.section));
       setRows(order.map((o) => {
         const r = stored[`${o.entryId}|${height}|${day}`];
         const be = boot.entries.find((x) => x.id === o.entryId);
@@ -445,7 +481,7 @@ function ClassScoring({ slug, boot, height, day, onBack, onSetupSaved }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slug, height, day]);
 
-  const fmtObj = useMemo(() => classFormatFromSetup(format, params), [format, params]);
+  const fmtObj = useMemo(() => classFormatFromSetup(format, params, mixedNames), [format, params, mixedNames]);
 
   // Flag Abierta binomios whose HORSE already ran the Libre section in an earlier
   // class that day (by the configured run order). Horse-only match.
@@ -637,7 +673,7 @@ function ClassScoring({ slug, boot, height, day, onBack, onSetupSaved }: {
     return (({ FC: 1, T: 2, RT: 3, EL: 4, NP: 5 }) as Record<string, number>)[effStatus(r)] ?? 6;
   };
   const committed = rows.filter((r) => r.committed).sort((a, b) =>
-    (a.section || "").localeCompare(b.section || "") || grp(a) - grp(b) ||
+    (mixed.length ? 0 : (a.section || "").localeCompare(b.section || "")) || grp(a) - grp(b) ||
     ((byId[a.entryId]?.rankSection ?? 1e9) - (byId[b.entryId]?.rankSection ?? 1e9)));
   const pendingRows = rows.filter((r) => !r.committed);
 
@@ -646,8 +682,11 @@ function ClassScoring({ slug, boot, height, day, onBack, onSetupSaved }: {
   const twoColJ = format === "table_a_jo" || format === "two_phase";
   const idealColJ = format === "optimum_window";
   const taN = (k: string) => Number(params[k]) || 0;
-  const ta1v = format === "table_a_jo" ? taN("taSec") : taN("ta1Sec");
-  const ta2v = format === "table_a_jo" ? taN("joTaSec") : taN("ta2Sec");
+  const taFor = (section: string) => {
+    const pp = mixedNames.includes(section) ? paramsForSection(params, section) : params;
+    const n = (k: string) => Number(pp[k]) || 0;
+    return { ta1v: format === "table_a_jo" ? n("taSec") : n("ta1Sec"), ta2v: format === "table_a_jo" ? n("joTaSec") : n("ta2Sec") };
+  };
   const noTimePenF = format === "optimum_two_round" || format === "optimum_window";
   const timeOverF = (t: number | null, ta: number) => (t != null && ta > 0 && t > ta ? Math.ceil(t - ta) : 0);
   const effTime = (tStr: string, fStr: string) => { const x = num(tStr); return x == null ? null : hasFallMarker(fStr) ? x + 6 : x; };
@@ -660,6 +699,7 @@ function ClassScoring({ slug, boot, height, day, onBack, onSetupSaved }: {
     const t1 = effTime(r.t1, r.f1);
     const t2 = effTime(r.t2, r.f2);
     const r2done = hasR2 && t2 != null;
+    const { ta1v, ta2v } = taFor(r.section);
     const tp1 = noTimePenF ? 0 : timeOverF(t1, ta1v);
     const tp2 = r2done && !noTimePenF ? timeOverF(t2, ta2v) : 0;
     const diff =
@@ -735,7 +775,7 @@ function ClassScoring({ slug, boot, height, day, onBack, onSetupSaved }: {
       <div className="flex flex-wrap items-center gap-3">
         <button onClick={onBack} className="text-sm font-semibold text-slate-500">← Categorías</button>
         <h2 className="text-xl font-bold text-slate-900">{height} · {day}</h2>
-        <select value={format} onChange={(e) => { setFormat(e.target.value); setParams(defaultParams(e.target.value)); }} className="rounded-lg border border-slate-300 px-2 py-1 text-sm">
+        <select value={format} onChange={(e) => { setFormat(e.target.value); setParams(withMixedDefaults(e.target.value, defaultParams(e.target.value), mixed)); }} className="rounded-lg border border-slate-300 px-2 py-1 text-sm">
           {FORMAT_KINDS.map((k) => <option key={k} value={k}>{FORMAT_LABELS[k]}</option>)}
         </select>
         <input value={queue} onChange={(e) => setQueue(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); applyQueue(); } }} placeholder="Orden: 5,7,9…" inputMode="text" className="w-32 rounded-md border border-slate-300 px-2 py-1 text-sm" />
@@ -790,7 +830,7 @@ function ClassScoring({ slug, boot, height, day, onBack, onSetupSaved }: {
         </div>
       )}
 
-      <ParamPanel format={format} params={params} setParams={setParams} />
+      <ParamPanel format={format} params={params} setParams={setParams} mixed={mixed} />
 
       <FarmtekPanel target={timerNext} onTime={onTimerTime} />
 
@@ -909,9 +949,26 @@ function ClassScoring({ slug, boot, height, day, onBack, onSetupSaved }: {
 }
 
 // ---- Params (distance/cadence -> editable TA + 2× limit) -------------------
-function ParamPanel({ format, params, setParams }: { format: string; params: Record<string, number>; setParams: (p: Record<string, number>) => void }) {
+function ParamPanel({ format, params, setParams, mixed }: { format: string; params: Record<string, number>; setParams: (p: Record<string, number>) => void; mixed: MixedSection[] }) {
   const set = (k: string, v: number) => setParams({ ...params, [k]: v });
+  const mixedTaBlock = (key: string, label: string) => (
+    <div className="flex flex-wrap items-end gap-3 rounded-lg border border-dashed border-slate-300 bg-white p-3">
+      <span className="basis-full text-[11px] font-bold uppercase tracking-wide text-slate-500">{label} · prueba mixta</span>
+      <Field label="Distancia (m)" value={params[`${key}_d`] ?? 0} onChange={(v) => setParams(recalcMixed({ ...params, [`${key}_d`]: v }, key, mixed))} />
+      {mixed.map((m, i) => {
+        const ta = params[`${key}@${m.section}`] ?? 0;
+        return (
+          <Fragment key={m.section}>
+            <Field label={`Cadencia ${m.section}`} value={params[`${key}_c@${m.section}`] ?? m.speed} onChange={(v) => setParams(recalcMixed({ ...params, [`${key}_c@${m.section}`]: v }, key, mixed))} />
+            <Field label={`T. permitido ${m.section}`} value={ta} hl onChange={(v) => setParams({ ...params, [`${key}@${m.section}`]: v, ...(i === 0 ? { [key]: v } : {}) })} />
+            <Field label={`T. límite ${m.section}`} value={ta * 2} readOnly />
+          </Fragment>
+        );
+      })}
+    </div>
+  );
   const taBlock = (key: string, label: string) => {
+    if (mixed.length >= 2) return mixedTaBlock(key, label);
     const ta = params[key] ?? 0;
     return (
       <div className="flex flex-wrap items-end gap-3 rounded-lg border border-dashed border-slate-300 bg-white p-3">

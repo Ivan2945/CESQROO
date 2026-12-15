@@ -2,7 +2,7 @@
 // produce fully ranked ScoredRows (penalties, tie-break time, section + general
 // placings). All deterministic, all pure.
 
-import type { ClassFormat, ScoreInput, ScoredRow, RoundResult, Status } from "./types";
+import type { BaseClassFormat, ClassFormat, ScoreInput, ScoredRow, RoundResult, Status } from "./types";
 
 // Time allowed (seconds) from course distance (m) and speed (m/min), rounded up.
 export function timeAllowed(distanceM: number, speedMPerMin: number): number {
@@ -44,7 +44,7 @@ type Raw = {
 };
 const NO_PLACE: Raw = { jumpPens: null, timePens: null, totalPens: null, tieTime: null, tier: 99 };
 
-function scoreOne(fmt: ClassFormat, e: ScoreInput): Raw {
+function scoreOne(fmt: BaseClassFormat, e: ScoreInput): Raw {
   const s1 = statusOf(e.r1);
   // A binomio that did not complete round 1 (NP/EL/RT) or is hors concours
   // (FC/T) takes no placing in any format.
@@ -186,7 +186,7 @@ function assignRanks(rows: ScoredRow[], key: "rankSection" | "rankGeneral"): voi
 // (within each section) and general placings (across the class).
 export function scoreClass(fmt: ClassFormat, entries: ScoreInput[]): ScoredRow[] {
   const rows: ScoredRow[] = entries.map((e) => {
-    const raw = scoreOne(fmt, e);
+    const raw = scoreOne(fmt.bySection?.[e.section] ?? fmt, e);
     return {
       id: e.id,
       section: e.section,
@@ -211,6 +211,10 @@ export function scoreClass(fmt: ClassFormat, entries: ScoreInput[]): ScoredRow[]
     const arr = bySection.get(r.section) ?? [];
     arr.push(r);
     bySection.set(r.section, arr);
+  }
+  if (fmt.combined) {
+    for (const r of rows) r.rankSection = r.rankGeneral;
+    return rows;
   }
   for (const arr of bySection.values()) assignRanks(arr, "rankSection");
 

@@ -1,6 +1,6 @@
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { canManageEventSlug } from "@/lib/auth/eventAccess";
-import { normalizeConfig, activeHeightsForDay, startNumberForDay } from "@/lib/events/config";
+import { normalizeConfig, activeHeightsForDay, startNumberForDay, mixedSectionOrderByHeight } from "@/lib/events/config";
 import { buildClassesOrdered, type ExportEntry, type Variant } from "@/lib/events/exportWorkbook";
 import { buildDayPdf, buildMasterListPdf } from "@/lib/events/exportPdf";
 
@@ -114,7 +114,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   const dayEntries = entries.filter((e) => activeSet.has(e.height));
   const startNumber = startNumberForDay(config, null, day);
 
-  const classes = buildClassesOrdered(dayEntries, finalOrder, startNumber, orderByHeight);
+  const classes = buildClassesOrdered(dayEntries, finalOrder, startNumber, orderByHeight, false, mixedSectionOrderByHeight(config));
   const label = LIST_LABEL[list] ?? "Lista";
   const header = {
     title: config.header.title || event.name,

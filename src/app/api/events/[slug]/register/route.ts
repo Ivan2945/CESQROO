@@ -260,12 +260,12 @@ export async function POST(
       circuit: config.fields.circuit ? !!r.entry.circuit : false,
       discount: config.fields.discount ? !!r.entry.discount : false,
       nomination: config.fields.nomination ? !!r.entry.nomination : false,
-      is_extemp: extemp,
+      is_extemp: extemp && !dayOpen(d),
     }))
   );
 
   const { data: inserted, error: entErr } = await supabaseAdmin
-    .from("event_entries").insert(rows).select("id, height, days, section");
+    .from("event_entries").insert(rows).select("id, height, days, section, is_extemp");
   if (entErr) return bad("Error al guardar las participaciones: " + entErr.message);
 
   // Position extemps within each committed class. Rule: they go to the END only
@@ -275,7 +275,7 @@ export async function POST(
     type StartItem = { entry_id: string; no: number | string };
     const extSet = new Set(config.extempSections);
     const byClass = new Map<string, { id: string; section: string }[]>();
-    for (const e of inserted) {
+    for (const e of inserted.filter((x) => x.is_extemp)) {
       for (const d of (Array.isArray(e.days) ? e.days : [])) {
         const k = `${e.height}|${d}`;
         (byClass.get(k) ?? byClass.set(k, []).get(k)!).push({ id: e.id, section: e.section });

@@ -335,7 +335,7 @@ export default function SignupClient({ slug, extemp = false }: { slug: string; e
         <h1 className="mt-1 text-3xl font-bold text-slate-900 dark:text-white">{event?.name}</h1>
         <p className="mt-1 text-slate-600 dark:text-slate-300">
           {extemp
-            ? "Agregue participaciones de último momento. Quedarán marcadas como extemporáneas para la facturación."
+            ? "Agregue participaciones de último momento. Las de días ya cerrados quedarán marcadas como extemporáneas."
             : "Seleccione su club, revise los datos de contacto y agregue una fila por cada participación."}
         </p>
         {!extemp && (

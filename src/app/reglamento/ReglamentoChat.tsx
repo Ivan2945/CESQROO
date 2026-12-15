@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { matchFaq, type FaqEntry } from "@/lib/rules/faq";
 
 type Citation = { chunkId: string; source: "CESQROO" | "FEM" | "FEI"; document: string; location: string; quote: string };
 
@@ -27,6 +28,32 @@ export default function ReglamentoChat() {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
+
+  // FAQ questions that match what is being typed (searched in the browser, no server call)
+  const suggestions = useMemo(
+    () =>
+      input.trim().length >= 3
+        ? matchFaq(input, 4, true)
+            .filter((m) => m.coverage >= 0.34)
+            .map((m) => m.entry)
+        : [],
+    [input],
+  );
+
+  function answerFromFaq(e: FaqEntry) {
+    if (loading) return;
+    setInput("");
+    setMessages((m) => [
+      ...m,
+      { role: "user", content: e.q },
+      {
+        role: "assistant",
+        content: e.a,
+        status: "faq",
+        citations: [{ chunkId: e.id, source: "CESQROO", document: e.source, location: "Preguntas frecuentes", quote: "" }],
+      },
+    ]);
+  }
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -147,12 +174,28 @@ export default function ReglamentoChat() {
       )}
       <div ref={endRef} />
 
+      <div className="sticky bottom-0 bg-white/90 py-3 backdrop-blur dark:bg-slate-950/90">
+      {suggestions.length > 0 && !loading && (
+        <div className="mb-2 overflow-hidden rounded-lg border border-emerald-200 bg-white dark:border-emerald-900 dark:bg-slate-900">
+          <div className="px-3 pt-2 text-xs font-semibold text-emerald-700 dark:text-emerald-400">Preguntas frecuentes</div>
+          {suggestions.map((e) => (
+            <button
+              key={e.id}
+              type="button"
+              onClick={() => answerFromFaq(e)}
+              className="block w-full px-3 py-2 text-left text-sm text-slate-700 hover:bg-emerald-50 dark:text-slate-300 dark:hover:bg-emerald-950/40"
+            >
+              {e.q}
+            </button>
+          ))}
+        </div>
+      )}
       <form
         onSubmit={(e) => {
           e.preventDefault();
           send(input);
         }}
-        className="sticky bottom-0 flex gap-2 bg-white/90 py-3 backdrop-blur dark:bg-slate-950/90"
+        className="flex gap-2"
       >
         <textarea
           value={input}
@@ -176,6 +219,7 @@ export default function ReglamentoChat() {
           Preguntar
         </button>
       </form>
+      </div>
       <p className="text-xs text-slate-500 dark:text-slate-400">
         Herramienta de referencia. Las respuestas son generadas con IA y pueden contener errores; verifica siempre en el reglamento
         oficial. La decisión final corresponde al Comité Directivo del CESQROO y a los oficiales del concurso.

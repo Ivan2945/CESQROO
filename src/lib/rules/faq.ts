@@ -1,5 +1,5 @@
 import faqData from "./data/faq.json";
-import { tokens } from "./search";
+import { tokens } from "./text";
 
 export type FaqEntry = { id: string; q: string; a: string; source: string; keywords: string[] };
 
@@ -26,7 +26,8 @@ function build() {
 }
 
 /** Ranks FAQ entries for a question. coverage = share of the question's (weighted) words found in the entry. */
-export function matchFaq(question: string, limit = 5): FaqMatch[] {
+/** prefixLast: treat the last word as unfinished (for suggestions while typing). */
+export function matchFaq(question: string, limit = 5, prefixLast = false): FaqMatch[] {
   index ??= build();
   const { items, idf, maxIdf } = index;
   const q = [...new Set(tokens(question))];
@@ -35,7 +36,9 @@ export function matchFaq(question: string, limit = 5): FaqMatch[] {
   const qWeight = q.reduce((s, t) => s + w(t), 0);
   return items
     .map(({ entry, terms, qTerms }) => {
-      const hit = q.filter((t) => terms.has(t));
+      const last = prefixLast && !/\s$/.test(question) ? q[q.length - 1] : null;
+      const has = (t: string) => terms.has(t) || (t === last && t.length >= 3 && [...terms].some((x) => x.startsWith(t)));
+      const hit = q.filter(has);
       const matched = hit.reduce((s, t) => s + w(t), 0);
       const coverage = matched / qWeight;
       const qw = [...qTerms].reduce((s, t) => s + w(t), 0) || 1;

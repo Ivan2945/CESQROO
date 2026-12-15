@@ -1,5 +1,8 @@
 import coreData from "./data/core.json";
 import feiData from "./data/fei.json";
+import { normalizeText } from "./text";
+
+export { normalizeText };
 
 export type RuleSource = "CESQROO" | "FEM" | "FEI";
 
@@ -27,14 +30,6 @@ export function renderChunk(c: RuleChunk) {
   return `<fragmento id="${c.id}" fuente="${d?.source}" documento="${d?.title}" ubicacion="${c.label}">\n${c.text}\n</fragmento>`;
 }
 
-export function normalizeText(s: string) {
-  return s
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9ñ]+/g, " ")
-    .trim();
-}
 
 export function quoteFoundIn(quote: string, chunk: RuleChunk) {
   const q = normalizeText(quote.replace(/\.\.\.|…/g, " "));

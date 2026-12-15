@@ -167,3 +167,17 @@ export function searchAll(query: string): SearchHit[] {
   for (const h of rank(feiIndex, feiQuery).slice(0, english ? 2 : 1)) out.push({ chunk: h.chunk, source: "FEI" });
   return out;
 }
+
+/** Top chunks of one source (CESQROO or FEM from the core books, FEI with English terms added). */
+export function searchSource(query: string, source: RuleSource, limit: number): RuleChunk[] {
+  if (source === "FEI") {
+    feiIndex ??= build(FEI_CHUNKS);
+    return rank(feiIndex, `${query} ${toEnglishTerms(query)}`.trim())
+      .slice(0, limit)
+      .map((s) => s.chunk);
+  }
+  coreIndex ??= build(CORE_CHUNKS);
+  return rank(coreIndex, query, (c) => getDoc(c.doc)?.source === source && !isToc(c))
+    .slice(0, limit)
+    .map((s) => s.chunk);
+}

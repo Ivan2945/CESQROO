@@ -1,0 +1,691 @@
+[
+ {
+  "id": "P01",
+  "q": "¿Cuánto cuesta la inscripción anual al CESQROO?",
+  "a": "$800 por binomio (incluye 1 jinete y 1 caballo). Si el jinete registra más de un caballo, los binomios siguientes tienen 50% de descuento ($400). No hay pagos a plazos.",
+  "source": "Reglamento General CESQROO 2027, 7.4 y 7.5 (Tabla II)",
+  "keywords": [
+   "inscripción anual",
+   "registro",
+   "cuota anual",
+   "costo",
+   "precio",
+   "segundo caballo",
+   "descuento"
+  ]
+ },
+ {
+  "id": "P02",
+  "q": "¿Desde cuándo es válido mi registro anual?",
+  "a": "El registro del binomio es válido a partir del fin de semana en que se registra el pago. Un binomio no registrado debe pagar la nominación de ese fin de semana.",
+  "source": "Reglamento General CESQROO 2027, 7.4",
+  "keywords": [
+   "validez registro",
+   "cuándo cuenta",
+   "pagar a mitad de temporada"
+  ]
+ },
+ {
+  "id": "P03",
+  "q": "¿Qué es la nominación y cuánto cuesta?",
+  "a": "Es una cuota de $200 por fin de semana que pagan los binomios NO inscritos en el CESQROO que participen en pruebas de 40 cm en adelante. Los binomios inscritos están exentos. Pagarla da derecho a sumar puntos para el circuito y el acumulado del fin de semana, si el binomio es elegible.",
+  "source": "Reglamento Deportivo CESQROO 2027, 7 (Tabla IV) y 7.2",
+  "keywords": [
+   "nominación",
+   "no inscrito",
+   "cuota fin de semana",
+   "200 pesos"
+  ]
+ },
+ {
+  "id": "P04",
+  "q": "¿Cuánto cuesta inscribirse a una prueba?",
+  "a": "$800 por binomio en pruebas de exhibición, libres, abiertas, especiales y fuera de concurso; $400 en trainings; $800 en inscripciones extemporáneas.",
+  "source": "Reglamento Deportivo CESQROO 2027, 7 (Tabla IV)",
+  "keywords": [
+   "costo prueba",
+   "precio inscripción concurso",
+   "training",
+   "extemporáneo"
+  ]
+ },
+ {
+  "id": "P05",
+  "q": "¿Hay descuento para instructores o personal de los clubes?",
+  "a": "Sí. Instructores y personal de los clubes pagan 50% en las pruebas y están exentos de nominación, siempre que monten sus propios caballos o caballos de escuela (estos últimos solo en pruebas de 90 cm o menos). Con caballos de propietarios pagan tarifa completa, incluida nominación. Cada club debe registrar por escrito a sus instructores y sus caballos.",
+  "source": "Reglamento Deportivo CESQROO 2027, 7.1, 7.2.1 y 7.2.2",
+  "keywords": [
+   "descuento staff",
+   "instructor",
+   "entrenador",
+   "caballo de escuela"
+  ]
+ },
+ {
+  "id": "P06",
+  "q": "¿Cuándo hay que pagar las inscripciones del concurso?",
+  "a": "A más tardar 3 días hábiles después de terminado el concurso o de presentado el estado de cuenta al club. Si no, se cobra un recargo del 20% y el club queda suspendido de futuros concursos hasta saldar la deuda.",
+  "source": "Reglamento Deportivo CESQROO 2027, 6.2.3",
+  "keywords": [
+   "fecha de pago",
+   "recargo",
+   "adeudo",
+   "deuda",
+   "plazo de pago"
+  ]
+ },
+ {
+  "id": "P07",
+  "q": "Si un jinete no paga, ¿quién responde por la deuda?",
+  "a": "La deuda pasa automáticamente al club que representa; si no tiene club, a su entrenador independiente; y si no tiene entrenador, al propio jinete.",
+  "source": "Reglamento General CESQROO 2027, 7.6",
+  "keywords": [
+   "responsabilidad financiera",
+   "deuda jinete",
+   "quién paga"
+  ]
+ },
+ {
+  "id": "P08",
+  "q": "¿El CESQROO interviene en deudas entre un jinete y su club (pensión, clases)?",
+  "a": "No. Son asuntos privados entre las partes. Sin embargo, el CESQROO puede negar o suspender la inscripción de un jinete o binomio si un club afiliado notifica por escrito un adeudo vencido, con documentos que lo respalden.",
+  "source": "Reglamento General CESQROO 2027, 7.7",
+  "keywords": [
+   "carta de no adeudo",
+   "pensión",
+   "deuda con el club ---"
+  ]
+ },
+ {
+  "id": "P09",
+  "q": "¿Cuándo cierran las inscripciones?",
+  "a": "Para las pruebas del sábado, el viernes a las 6:00 pm. Para las del domingo, el sábado a las 6:00 pm.",
+  "source": "Reglamento Deportivo CESQROO 2027, 6.2.1",
+  "keywords": [
+   "cierre de inscripciones",
+   "fecha límite",
+   "hora límite"
+  ]
+ },
+ {
+  "id": "P10",
+  "q": "¿Puedo inscribirme el mismo día (extemporáneo)?",
+  "a": "Sí, entre una prueba y otra, con el secretariado, el steward o en la aplicación web. Los extemporáneos salen al principio de la prueba (1a, 1b…) o en lugares que dejen otros jinetes, nunca al final (salvo Fuera de Concurso o Training). Si la prueba ya empezó, o quieres cambiar de caballo, solo puedes participar Fuera de Concurso o Training.",
+  "source": "Reglamento Deportivo CESQROO 2027, 6.3.1 a 6.3.3",
+  "keywords": [
+   "extemporáneo",
+   "inscripción tarde",
+   "mismo día",
+   "cambio de caballo"
+  ]
+ },
+ {
+  "id": "P11",
+  "q": "¿Qué pasa si no indico si mi inscripción es Libre o Abierta?",
+  "a": "Se considera inscrita en la sección LIBRE. La sección elegida es responsabilidad de quien inscribe.",
+  "source": "Reglamento Deportivo CESQROO 2027, 6 y 6.1.1",
+  "keywords": [
+   "sección",
+   "libre",
+   "abierta",
+   "no especifiqué"
+  ]
+ },
+ {
+  "id": "P12",
+  "q": "¿Qué pasa si llamo a mi binomio y no se presenta a tiempo?",
+  "a": "Las pruebas empiezan a la hora en punto y siguen el orden anunciado. El binomio que no se presente al ser llamado a pista es eliminado.",
+  "source": "Reglamento Deportivo CESQROO 2027, 4.2",
+  "keywords": [
+   "hora de inicio",
+   "orden de entrada",
+   "no me presenté",
+   "eliminado ---"
+  ]
+ },
+ {
+  "id": "P13",
+  "q": "¿Cuál es la diferencia entre la sección Abierta y la Libre?",
+  "a": "La Abierta está limitada a ciertas categorías de jinete. La Libre no tiene restricciones: cualquier jinete puede participar, incluidos entrenadores, profesionales y quienes no cumplen las condiciones de la Abierta.",
+  "source": "Reglamento Deportivo CESQROO 2027, 3.2 y 3.3",
+  "keywords": [
+   "abierta",
+   "libre",
+   "diferencia",
+   "quién puede"
+  ]
+ },
+ {
+  "id": "P14",
+  "q": "¿Quién puede competir en 40 cm (Debutantes CESQROO)?",
+  "a": "Jinetes que debutan en el CESQROO (no han hecho una temporada) y no han participado en 60 cm o más. Solo pueden estar una temporada en esta categoría.",
+  "source": "Reglamento Deportivo CESQROO 2027, 4.3.1",
+  "keywords": [
+   "40 cm",
+   "debutantes",
+   "principiante",
+   "primera vez"
+  ]
+ },
+ {
+  "id": "P15",
+  "q": "¿Quién puede competir en 60 cm (CESQROO Nivel 1)?",
+  "a": "Jinetes que no han participado en pruebas de 75 cm o más.",
+  "source": "Reglamento Deportivo CESQROO 2027, 4.3.2",
+  "keywords": [
+   "60 cm",
+   "nivel 1",
+   "N1"
+  ]
+ },
+ {
+  "id": "P16",
+  "q": "¿Quién puede competir en 80 cm (Nivel 3) y en 80 cm Especial?",
+  "a": "Nivel 3: jinetes que no han participado, en esta temporada ni en anteriores del CESQROO, en pruebas de 1 m o más. Especial: lo mismo, pero solo para jinetes mayores de 24 años.",
+  "source": "Reglamento Deportivo CESQROO 2027, 4.3.4 y 4.3.4.1",
+  "keywords": [
+   "80 cm",
+   "nivel 3",
+   "N3",
+   "especial",
+   "adultos"
+  ]
+ },
+ {
+  "id": "P17",
+  "q": "¿Qué reglas aplican en 75 cm y de 90 cm en adelante?",
+  "a": "Se rigen por el reglamento FEM vigente (Mini infantil e Intro en 75 cm; Preinfantil, Debutantes A y B, Categoría D en 90 cm; Infantil Low y Preliminar en 1 m, etc.).",
+  "source": "Reglamento Deportivo CESQROO 2027, 4.3.3 y 4.3.5 (Tablas II y III)",
+  "keywords": [
+   "75 cm",
+   "90 cm",
+   "1 m",
+   "FEM",
+   "mini infantil",
+   "intro",
+   "preinfantil"
+  ]
+ },
+ {
+  "id": "P18",
+  "q": "¿Puedo subir o bajar de altura sin perder mi categoría?",
+  "a": "En general, los jinetes pueden subir o bajar 15 cm sin perder su clasificación, con reglas especiales para INTRO, Mini Infantil, Pre-Infantil y las categorías CESQROO N1 a N3.",
+  "source": "Reglamento Deportivo CESQROO 2027, 3.1",
+  "keywords": [
+   "subir de altura",
+   "bajar de altura",
+   "perder categoría",
+   "clasificación",
+   "15 cm"
+  ]
+ },
+ {
+  "id": "P19",
+  "q": "Si ya salté 90 cm o más, ¿puedo competir en 80 cm o menos?",
+  "a": "Solo en la sección Libre si participaste en 90 cm o más en los últimos 2 años (FEI, FEM o CESQROO). Excepción: en tu temporada de debut en 90 cm aún puedes hacerlo; desde la siguiente temporada, solo en Libre. Del mismo modo, si saltaste 1.20 m o más en los últimos 2 años, solo puedes competir en 1 m o menos en Libre.",
+  "source": "Reglamento Deportivo CESQROO 2027, 3.6.1.1, 3.6.1.1.1 y 3.6.1.2",
+  "keywords": [
+   "bajar de categoría",
+   "restricciones",
+   "sección libre",
+   "ya salté más alto"
+  ]
+ },
+ {
+  "id": "P20",
+  "q": "¿Un jinete de 40 cm o 60 cm puede probar la altura siguiente?",
+  "a": "Sí, a partir de la 5ª fecha (o después del 50% de las fechas): Debutantes (40 cm) pueden saltar 60 cm, y N1 (60 cm) puede saltar 75 cm, sin perder su clasificación ese año. Si lo hacen, al año siguiente deben subir de categoría.",
+  "source": "Reglamento Deportivo CESQROO 2027, 3.6.2.3 y 3.6.2.4",
+  "keywords": [
+   "subir a 60",
+   "subir a 75",
+   "quinta fecha",
+   "probar altura"
+  ]
+ },
+ {
+  "id": "P21",
+  "q": "¿El CESQROO respeta los hándicaps de la FEM?",
+  "a": "No. El CESQROO no otorga hándicaps y no respeta los que otorgue la FEM. Cualquier jinete que no pertenezca a la Abierta puede participar en la Libre. Además, un jinete con hándicap no es elegible para la premiación del Campeonato Estatal.",
+  "source": "Reglamento Deportivo CESQROO 2027, 12 y 9.1.5",
+  "keywords": [
+   "hándicap",
+   "handicap",
+   "excepción FEM"
+  ]
+ },
+ {
+  "id": "P22",
+  "q": "¿Cómo se calcula la edad del jinete?",
+  "a": "Por año calendario (1 de enero a 31 de diciembre): cuenta la edad que cumples en el año.",
+  "source": "Reglamento Deportivo CESQROO 2027, 2.5 y 2.5.1",
+  "keywords": [
+   "edad",
+   "año calendario",
+   "cumpleaños"
+  ]
+ },
+ {
+  "id": "P23",
+  "q": "¿Cuándo se considera que un jinete \"participó\" en una prueba?",
+  "a": "Cuando cruza los ojos de entrada en la dirección correcta después del toque de campana, aunque sea después de los 45 segundos. Si se cae antes de cruzar los ojos o nunca intenta saltar un obstáculo, no cuenta como participación.",
+  "source": "Reglamento Deportivo CESQROO 2027, 2.1",
+  "keywords": [
+   "participación",
+   "cuenta como participar",
+   "ojos de entrada"
+  ]
+ },
+ {
+  "id": "P24",
+  "q": "¿Qué cuenta como una \"temporada completa\"?",
+  "a": "Haber participado en al menos una prueba, en al menos uno de los días, del 50% de las fechas de la temporada.",
+  "source": "Reglamento Deportivo CESQROO 2027, 2.2",
+  "keywords": [
+   "temporada completa",
+   "cuántas fechas"
+  ]
+ },
+ {
+  "id": "P25",
+  "q": "¿Quién se considera entrenador?",
+  "a": "Cualquier persona que dé clases en una agrupación ecuestre reconocida por el CESQROO o que ayude en concursos (CESQROO, FEM o FEI) a jinetes con los que no tiene parentesco directo.",
+  "source": "Reglamento Deportivo CESQROO 2027, 2.4",
+  "keywords": [
+   "entrenador",
+   "profesional",
+   "instructor",
+   "definición ---"
+  ]
+ },
+ {
+  "id": "P26",
+  "q": "Si me eliminan, ¿puedo volver a pasar?",
+  "a": "Sí, en la sección de Training. En pruebas a dos recorridos, solo tienes derecho al primer recorrido.",
+  "source": "Reglamento Deportivo CESQROO 2027, 3.4",
+  "keywords": [
+   "eliminado",
+   "segunda vuelta",
+   "training",
+   "volver a pasar"
+  ]
+ },
+ {
+  "id": "P27",
+  "q": "Si mi caballo pasa Fuera de Concurso, ¿qué pasa en las pruebas siguientes?",
+  "a": "Un caballo que participa Fuera de Concurso en una prueba solo puede participar Fuera de Concurso en las pruebas posteriores del mismo día.",
+  "source": "Reglamento Deportivo CESQROO 2027, 3.5",
+  "keywords": [
+   "fuera de concurso",
+   "FC",
+   "mismo día ---"
+  ]
+ },
+ {
+  "id": "P28",
+  "q": "¿Cuántas veces puede saltar un caballo por día?",
+  "a": "Máximo 4 recorridos por día en pruebas menores a 90 cm. Cruces, 40 y 60 cm: hasta 4 por día. 75 cm: solo 2 veces en la prueba de 75 cm (y si se inscribe junto con otra prueba, solo 1 en la de 75 cm). 80 cm: hasta 3 por día. De 90 cm en adelante: según el reglamento FEM. Cada participación extra genera una multa de $1,500 al club.",
+  "source": "Reglamento Deportivo CESQROO 2027, 5.1 a 5.5",
+  "keywords": [
+   "límite caballo",
+   "cuántas veces",
+   "recorridos por día",
+   "multa"
+  ]
+ },
+ {
+  "id": "P29",
+  "q": "¿Qué prueba de Coggins (AIE) necesita mi caballo?",
+  "a": "Prueba de Coggins (Anemia Infecciosa Equina) del laboratorio de CENASA–SENASICA en Tecámac, con vigencia menor a 6 meses. No se aceptan pruebas de otros laboratorios. Para hípicos de Quintana Roo se puede dar una prórroga de hasta un mes. Todos los équidos de los hípicos de Quintana Roo que participan (incluso los que no compiten) deben estar muestreados.",
+  "source": "Reglamento Deportivo CESQROO 2027, 15 y Anexo II; Reglamento General CESQROO 2027, 7.3.1 y 9",
+  "keywords": [
+   "Coggins",
+   "AIE",
+   "anemia infecciosa",
+   "Tecámac",
+   "vigencia",
+   "papeles del caballo"
+  ]
+ },
+ {
+  "id": "P30",
+  "q": "¿Pueden dos jinetes compartir caballo y sumar puntos?",
+  "a": "Sí, en pruebas de 40 cm a 80 cm dos o más jinetes pueden compartir caballo y sumar puntos para el circuito y el acumulado, siguiendo las demás reglas. Ojo: si un jinete de Libre usa primero el caballo, los jinetes de Abierta que lo monten después ese día deben pasarse a Libre.",
+  "source": "Reglamento Deportivo CESQROO 2027, 8.3.3 y 3.6.2.1",
+  "keywords": [
+   "compartir caballo",
+   "mismo caballo",
+   "dos jinetes ---"
+  ]
+ },
+ {
+  "id": "P31",
+  "q": "¿Cómo se reparten los puntos en cada prueba?",
+  "a": "En secciones de hasta 20 binomios: 1º 21 pts, 2º 19, 3º 18 y así sucesivamente. Con más de 20: 1º recibe (participantes + 1), 2º (participantes − 1), 3º (participantes − 2), etc. Los no elegibles suman 0 y no afectan los puntos de los demás.",
+  "source": "Reglamento Deportivo CESQROO 2027, 8.2.1 a 8.2.3",
+  "keywords": [
+   "puntos",
+   "puntuación",
+   "cuántos puntos",
+   "tabla de puntos"
+  ]
+ },
+ {
+  "id": "P32",
+  "q": "¿Puedo sumar puntos en dos pruebas el mismo día?",
+  "a": "No. Un binomio solo suma puntos (circuito y fin de semana) en la primera prueba en la que participa ese día. Si la segunda prueba de un caballo es de menor altura, no suma puntos y solo puede ir en Libre. Excepción: un caballo puede sumar en una prueba menor a 90 cm y otra de 90 cm o más si son jinetes diferentes en sus categorías.",
+  "source": "Reglamento Deportivo CESQROO 2027, 8.3.4 a 8.3.7",
+  "keywords": [
+   "dos pruebas",
+   "mismo día",
+   "sumar puntos",
+   "primera prueba"
+  ]
+ },
+ {
+  "id": "P33",
+  "q": "En 40, 60 y 75 cm, ¿los puntos son del jinete o del binomio?",
+  "a": "En la Abierta de 40, 60 y 75 cm el campeonato se puntúa por jinete. Si tienes 2 o más caballos, eliges: (a) por jinete, designando antes de cada prueba con qué caballo puntúas (si no, cuenta el primero con el que saliste ese día); o (b) por binomio, avisando al secretariado; esta opción es definitiva para el resto de la temporada.",
+  "source": "Reglamento Deportivo CESQROO 2027, 8.3.2",
+  "keywords": [
+   "puntuar por jinete",
+   "por binomio",
+   "varios caballos"
+  ]
+ },
+ {
+  "id": "P34",
+  "q": "¿Qué necesito para ser elegible a la premiación del Campeonato Estatal?",
+  "a": "Participar en al menos el 50% de las fechas (sin contar la final) en la misma categoría y sección, competir en la final en tu sección y presentarte montado a la premiación. Solo se exenta por causa de fuerza mayor aprobada por el Comité, mediante escrito del representante del club.",
+  "source": "Reglamento Deportivo CESQROO 2027, 9.1 y 9.3.1",
+  "keywords": [
+   "elegibilidad",
+   "campeonato",
+   "final",
+   "premiación",
+   "requisitos"
+  ]
+ },
+ {
+  "id": "P35",
+  "q": "¿Puedo ser campeón en dos categorías?",
+  "a": "Un jinete puede premiarse en más de una categoría con caballos diferentes. Un binomio solo puede premiarse en una. En 40, 60 y 75 cm (que se premian por jinete), la restricción aplica al jinete.",
+  "source": "Reglamento Deportivo CESQROO 2027, 9.1.1 y 9.1.2",
+  "keywords": [
+   "dos categorías",
+   "premiarse dos veces"
+  ]
+ },
+ {
+  "id": "P36",
+  "q": "¿Cuántos participantes se necesitan para que haya subcampeón?",
+  "a": "Al menos cuatro binomios o participantes elegibles en la categoría o sección.",
+  "source": "Reglamento Deportivo CESQROO 2027, 9.1.3",
+  "keywords": [
+   "subcampeón",
+   "mínimo de participantes"
+  ]
+ },
+ {
+  "id": "P37",
+  "q": "¿Cómo se desempata en el campeonato?",
+  "a": "Si hay empate en alguno de los 3 primeros lugares, se hace un desempate al cronómetro. En 40, 60 y 75 cm se desempata con el acumulado del fin de semana. En el acumulado de un fin de semana, gana quien quedó mejor el domingo.",
+  "source": "Reglamento Deportivo CESQROO 2027, 9.2.3 y 8.1.4",
+  "keywords": [
+   "empate",
+   "desempate",
+   "mismo puntaje"
+  ]
+ },
+ {
+  "id": "P38",
+  "q": "¿Qué premios se dan en cada fecha?",
+  "a": "Cruces: moña para todos. Abiertas desde 40 cm (excepto especiales) y la Libre 1.20/1.30 m Especial: moñas hasta 6º lugar y trofeos a 1º y 2º del acumulado del fin de semana. Libres y especiales de 40 cm a 1 m: moña al 1º y después una por cada 3 participantes.",
+  "source": "Reglamento Deportivo CESQROO 2027, 8.1.1 a 8.1.3",
+  "keywords": [
+   "moñas",
+   "trofeos",
+   "premios",
+   "acumulado"
+  ]
+ },
+ {
+  "id": "P39",
+  "q": "¿Cuándo se publican los resultados?",
+  "a": "A más tardar el viernes a las 8:00 pm después del evento, incluidos el acumulado del fin de semana y la tabla del campeonato estatal.",
+  "source": "Reglamento Deportivo CESQROO 2027, 13.8.1.5",
+  "keywords": [
+   "resultados",
+   "publicación",
+   "cuándo salen ---"
+  ]
+ },
+ {
+  "id": "P40",
+  "q": "¿Cuál es el uniforme obligatorio?",
+  "a": "Pantalón blanco, camisa de competencia con cuello blanco, corbata blanca y cinturón (caballeros), botas negras o cafés y casco con arnés de 3 puntos abrochado y ajustado. Los pantalones claros (beige, arena, gris claro) solo se permiten entre semana y los sábados.",
+  "source": "Reglamento Deportivo CESQROO 2027, 11",
+  "keywords": [
+   "uniforme",
+   "vestimenta",
+   "ropa",
+   "pantalón",
+   "casco",
+   "domingo"
+  ]
+ },
+ {
+  "id": "P41",
+  "q": "¿Qué reglas de equipo (bocados, martingalas) aplican?",
+  "a": "El CESQROO sigue la reglamentación de equipo de la FEM y FEI, excepto las restricciones de bocados, que solo se aplican en las categorías FEM de la Tabla III.",
+  "source": "Reglamento Deportivo CESQROO 2027, 10",
+  "keywords": [
+   "equipo",
+   "bocado",
+   "embocadura",
+   "martingala",
+   "tack"
+  ]
+ },
+ {
+  "id": "P42",
+  "q": "¿Quién puede entrar al paddock?",
+  "a": "Solo entrenadores, participantes de la prueba, caballerangos, personal de fajina y paramédicos.",
+  "source": "Reglamento Deportivo CESQROO 2027, 13.6.1",
+  "keywords": [
+   "paddock",
+   "acceso",
+   "papás",
+   "público"
+  ]
+ },
+ {
+  "id": "P43",
+  "q": "¿Cómo funciona la modalidad \"Tiempo Ideal CESQROO\"?",
+  "a": "Un recorrido a Baremo A, con tiempo ideal = distancia ÷ cadencia × 60. Se califica por faltas y luego por cercanía al tiempo ideal. Hay un tiempo acordado inferior (cadencia + 25 m/min) y uno superior (cadencia − 25 m/min). Ir más rápido que el inferior: 1 punto por cada segundo o fracción. Ir más lento que el superior: 1 punto por cada segundo iniciado.",
+  "source": "Reglamento Deportivo CESQROO 2027, Anexo I",
+  "keywords": [
+   "tiempo ideal",
+   "cadencia",
+   "faltas por tiempo",
+   "40 cm",
+   "60 cm"
+  ]
+ },
+ {
+  "id": "P44",
+  "q": "¿El instructor puede entrar a la pista en cruces y 40 cm?",
+  "a": "Sí, durante el recorrido el instructor puede entrar a la pista. En cruces hay un límite de 120 segundos por participante, y en 40 cm el uso de dispositivos electrónicos en pista es causa de eliminación.",
+  "source": "Reglamento Deportivo CESQROO 2027, Tabla II (Observaciones)",
+  "keywords": [
+   "instructor en pista",
+   "cruces",
+   "40 cm",
+   "audífonos",
+   "celular"
+  ]
+ },
+ {
+  "id": "P45",
+  "q": "¿Quién puede tomar fotos o video dentro de la pista?",
+  "a": "Solo personas autorizadas por el Comité del CESQROO y el Presidente del Jurado. La fotógrafa oficial es Mariana Vaca (MVM). No se permiten contratos de exclusividad de fotografía comercial.",
+  "source": "Reglamento Deportivo CESQROO 2027, 14 a 14.3",
+  "keywords": [
+   "fotos",
+   "video",
+   "fotógrafo",
+   "MVM ---"
+  ]
+ },
+ {
+  "id": "P46",
+  "q": "¿Se puede tomar alcohol en el concurso?",
+  "a": "No en paddock, pista ni zonas de caballos (amarraderos, colgaderos, bañaderos, corrales, caballerizas que no sean zona social). No se permite introducir bebidas alcohólicas externas. Los caballerangos en labores no pueden consumir alcohol ni drogas. Competir bajo la influencia puede causar descalificación inmediata.",
+  "source": "Código de Conducta CESQROO 2027, 4.2 a 4.3",
+  "keywords": [
+   "alcohol",
+   "cerveza",
+   "bebidas",
+   "caballerangos"
+  ]
+ },
+ {
+  "id": "P47",
+  "q": "¿Desde qué hora se pueden vender bebidas alcohólicas en un concurso?",
+  "a": "Cerveza, mimosas y vino (máx. 17% de alcohol) durante todo el evento. Cualquier otra bebida alcohólica, solo después de las 12:00 pm.",
+  "source": "Código de Conducta CESQROO 2027, 4.4",
+  "keywords": [
+   "venta de alcohol",
+   "horario",
+   "sede"
+  ]
+ },
+ {
+  "id": "P48",
+  "q": "¿Cómo reporto una falta al Código de Conducta?",
+  "a": "Al presidente del jurado, al comité organizador o al Comité del CESQROO, a más tardar el viernes después del evento. Si lo presenta alguien del público, debe dejar un depósito de $2,000 que se devuelve si se encuentra culpable a la parte acusada. Representantes de club, entrenadores y oficiales no pagan depósito.",
+  "source": "Código de Conducta CESQROO 2027, 3.1 y 3.2",
+  "keywords": [
+   "reporte",
+   "queja",
+   "denuncia",
+   "depósito",
+   "falta de conducta"
+  ]
+ },
+ {
+  "id": "P49",
+  "q": "¿Dónde y cuándo aplica el Código de Conducta?",
+  "a": "Desde que llega el primer caballo hasta que sale el último caballo foráneo, en toda la propiedad del hípico sede, incluidos los estacionamientos.",
+  "source": "Código de Conducta CESQROO 2027, 2.1 y 2.2",
+  "keywords": [
+   "jurisdicción",
+   "dónde aplica",
+   "estacionamiento"
+  ]
+ },
+ {
+  "id": "P50",
+  "q": "¿Qué sanciones existen?",
+  "a": "Aviso preventivo, multa, suspensión temporal y expulsión del CESQROO. La Mesa de Asamblea define la gravedad y la sanción según las tablas del Reglamento General, y puede ajustarla por mayoría simple.",
+  "source": "Reglamento General CESQROO 2027, 11",
+  "keywords": [
+   "sanciones",
+   "multas",
+   "suspensión",
+   "castigo ---"
+  ]
+ },
+ {
+  "id": "P51",
+  "q": "¿Qué necesita un club para registrarse en el CESQROO?",
+  "a": "Llenar el Formato de Registro de Hípico y firmar el Reglamento General, el Reglamento Deportivo y el Código de Conducta del año en curso.",
+  "source": "Reglamento General CESQROO 2027, 7.1.1",
+  "keywords": [
+   "registro de club",
+   "afiliar club",
+   "nuevo club"
+  ]
+ },
+ {
+  "id": "P52",
+  "q": "¿Qué formatos necesita un jinete?",
+  "a": "Responsiva (de menor o mayor de edad, según el caso) y Registro de Jinete.",
+  "source": "Reglamento General CESQROO 2027, 7.2.1",
+  "keywords": [
+   "responsiva",
+   "formatos jinete",
+   "registro de jinete"
+  ]
+ },
+ {
+  "id": "P53",
+  "q": "¿Qué requisitos debe cumplir un club para ser sede?",
+  "a": "Haber asistido a más del 50% de las fechas y a la final con al menos 3 binomios el año anterior (dispensable por unanimidad de la Mesa de Asamblea), presentar sus instalaciones para aprobación 30 días antes, cumplir el documento de Requisitos para Sedes (pistas, paddock de 20×40 m, colgaderos con sombra, sonido, ambulancia, veterinario, herrador, oficiales, etc.) y pagar las cuotas de sede.",
+  "source": "Requisitos para Sedes CESQROO 2027, X; Reglamento General CESQROO 2027, 8.2 y 8.2.1",
+  "keywords": [
+   "ser sede",
+   "organizar concurso",
+   "requisitos sede"
+  ]
+ },
+ {
+  "id": "P54",
+  "q": "¿Cuánto cuesta apartar una fecha como sede y qué pasa si se cancela?",
+  "a": "$5,000 por fecha solicitada, pagados a principio de año y no reembolsables. Si la sede cancela por decisión propia, paga una multa de $5,000 y la Mesa de Asamblea asigna nueva sede. Las cancelaciones por mal clima aprobadas no tienen multa si el concurso se hace el siguiente fin de semana posible.",
+  "source": "Requisitos para Sedes CESQROO 2027, XI.a.i; Reglamento General CESQROO 2027, 8.4",
+  "keywords": [
+   "cuota sede",
+   "apartar fecha",
+   "cancelación",
+   "multa sede",
+   "lluvia"
+  ]
+ },
+ {
+  "id": "P55",
+  "q": "¿Cuánto cuesta una caballeriza en un concurso?",
+  "a": "$1,500 por fin de semana, con cama de viruta incluida.",
+  "source": "Requisitos para Sedes CESQROO 2027, XII.a",
+  "keywords": [
+   "caballeriza",
+   "box",
+   "establo",
+   "viruta"
+  ]
+ },
+ {
+  "id": "P56",
+  "q": "¿Con cuánta anticipación se publica la convocatoria?",
+  "a": "Al menos 15 días antes del concurso, después de ser aprobada por el Comité del CESQROO.",
+  "source": "Reglamento Deportivo CESQROO 2027, 13.7.2; Requisitos para Sedes CESQROO 2027, XIV.b",
+  "keywords": [
+   "convocatoria",
+   "publicación",
+   "anticipación ---"
+  ]
+ },
+ {
+  "id": "P57",
+  "q": "¿Quiénes forman el Comité Directivo 2027?",
+  "a": "Presidente: Mara Wills. Secretario: Luisa Salazar. Tesorero: Juan Pablo Fuentes. Vocales: Soledad Álvarez, Miguel Cerdá y Lourdes Belaunzarán.",
+  "source": "Reglamento General CESQROO 2027, 3.1",
+  "keywords": [
+   "comité directivo",
+   "presidente",
+   "tesorero",
+   "quién dirige"
+  ]
+ },
+ {
+  "id": "P58",
+  "q": "¿Qué necesita un club para formar parte de la Mesa de Asamblea?",
+  "a": "Ser aceptado por unanimidad de la mesa actual; haber tenido al menos 5 binomios distintos en la temporada anterior y al menos 3 binomios en el 50% de los concursos más la final (ambos dispensables por unanimidad); asistir a la junta de inicio de año; y no tener deudas ni multas con el CESQROO.",
+  "source": "Reglamento General CESQROO 2027, 4.3",
+  "keywords": [
+   "mesa de asamblea",
+   "voto",
+   "representante de club ---"
+  ]
+ }
+]

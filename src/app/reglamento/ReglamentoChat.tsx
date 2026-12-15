@@ -6,7 +6,7 @@ type Citation = { chunkId: string; source: "CESQROO" | "FEM" | "FEI"; document: 
 
 type Msg =
   | { role: "user"; content: string }
-  | { role: "assistant"; content: string; status: "answered" | "partial" | "not_covered" | "search_only"; citations: Citation[] }
+  | { role: "assistant"; content: string; status: "faq" | "answered" | "partial" | "not_covered" | "search_only"; citations: Citation[] }
   | { role: "error"; content: string };
 
 const EXAMPLES = [
@@ -48,9 +48,17 @@ export default function ReglamentoChat() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ messages: history }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Error");
-      setMessages((m) => [...m, { role: "assistant", content: data.answer, status: data.status, citations: data.citations ?? [] }]);
+      let data: { error?: string; answer?: string; status?: string; citations?: Citation[] };
+      try {
+        data = await res.json();
+      } catch {
+        throw new Error("El asistente tardó demasiado en responder. Intenta de nuevo en un momento.");
+      }
+      if (!res.ok) throw new Error(data.error || "El asistente no está disponible en este momento. Intenta más tarde.");
+      setMessages((m) => [
+        ...m,
+        { role: "assistant", content: data.answer ?? "", status: (data.status ?? "answered") as Extract<Msg, { role: "assistant" }>["status"], citations: data.citations ?? [] },
+      ]);
     } catch (e) {
       setMessages((m) => [...m, { role: "error", content: e instanceof Error ? e.message : "Error" }]);
     } finally {
@@ -91,7 +99,12 @@ export default function ReglamentoChat() {
             key={i}
             className="max-w-full rounded-2xl rounded-bl-sm border border-slate-200 bg-white px-4 py-3 shadow-sm dark:border-slate-700 dark:bg-slate-900"
           >
-            {m.status !== "answered" && (
+            {m.status === "faq" && (
+              <div className="mb-2 inline-block rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                Pregunta frecuente
+              </div>
+            )}
+            {m.status !== "answered" && m.status !== "faq" && (
               <div className="mb-2 inline-block rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-950 dark:text-amber-300">
                 {m.status === "partial" ? "Respuesta parcial" : m.status === "search_only" ? "Modo búsqueda (sin IA)" : "No cubierto en los reglamentos"}
               </div>
@@ -107,9 +120,9 @@ export default function ReglamentoChat() {
                     <div className="flex flex-wrap items-center gap-2 text-xs">
                       <span className={`rounded px-1.5 py-0.5 font-bold ${SOURCE_STYLE[c.source]}`}>{c.source}</span>
                       <span className="font-medium text-slate-700 dark:text-slate-300">{c.document}</span>
-                      <span className="text-slate-500 dark:text-slate-400">· {c.location}</span>
+                      {c.location && <span className="text-slate-500 dark:text-slate-400">· {c.location}</span>}
                     </div>
-                    {m.status === "search_only" ? (
+                    {!c.quote ? null : m.status === "search_only" ? (
                       <div className="mt-1.5 max-h-60 overflow-y-auto whitespace-pre-line border-l-2 border-slate-300 pl-3 text-sm text-slate-600 dark:border-slate-600 dark:text-slate-300">
                         {c.quote}
                       </div>
@@ -164,8 +177,8 @@ export default function ReglamentoChat() {
         </button>
       </form>
       <p className="text-xs text-slate-500 dark:text-slate-400">
-        Herramienta informativa. Ante cualquier duda, la decisión final corresponde al Comité Directivo del CESQROO y a los oficiales del
-        concurso.
+        Herramienta de referencia. Las respuestas son generadas con IA y pueden contener errores; verifica siempre en el reglamento
+        oficial. La decisión final corresponde al Comité Directivo del CESQROO y a los oficiales del concurso.
       </p>
     </div>
   );

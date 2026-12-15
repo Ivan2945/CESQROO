@@ -31,6 +31,15 @@ function fmtRange(sat: string | null, sun: string | null) {
 const endDate = (e: EventCard) => e.sunday_date || e.saturday_date || null;
 const startDate = (e: EventCard) => e.saturday_date || e.sunday_date || null;
 
+function tabClass(active: boolean) {
+  return (
+    "rounded-full px-4 py-1.5 text-sm font-semibold transition-colors " +
+    (active
+      ? "bg-blue-600 text-white"
+      : "border border-slate-300 bg-white text-slate-600 hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800")
+  );
+}
+
 function ComingSoonCard({ ev }: { ev: EventCard }) {
   const dates = fmtRange(ev.saturday_date, ev.sunday_date);
   return (
@@ -96,7 +105,8 @@ function PastCard({ ev }: { ev: EventCard }) {
   );
 }
 
-export default async function InscripcionesLanding() {
+export default async function InscripcionesLanding({ searchParams }: { searchParams?: Promise<{ vista?: string }> }) {
+  const showPast = ((await searchParams) ?? {}).vista === "pasados";
   // Scope the listing to the circuit (series) this subdomain maps to:
   // cesqroo.lacompe.digital -> CESQROO events only, coparefugio.* -> Copa Refugio.
   const h = await headers();
@@ -152,10 +162,40 @@ export default async function InscripcionesLanding() {
       </header>
 
       <section>
-        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Próximos / En curso</h2>
-        {upcoming.length === 0 ? (
+        <div className="mb-4 flex items-center gap-2">
+          <Link
+            href="?vista=proximos"
+            scroll={false}
+            aria-current={!showPast ? "page" : undefined}
+            className={tabClass(!showPast)}
+          >
+            Próximos / En curso
+          </Link>
+          <Link
+            href="?vista=pasados"
+            scroll={false}
+            aria-current={showPast ? "page" : undefined}
+            className={tabClass(showPast)}
+          >
+            Eventos pasados{past.length ? ` (${past.length})` : ""}
+          </Link>
+        </div>
+
+        {showPast ? (
+          past.length === 0 ? (
+            <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
+              Aún no hay eventos pasados.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {past.map((ev) => (
+                <PastCard key={ev.id} ev={ev} />
+              ))}
+            </div>
+          )
+        ) : upcoming.length === 0 ? (
           <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
-            No hay eventos abiertos en este momento. Vuelva pronto.
+            No hay eventos próximos en este momento. Vuelva pronto.
           </div>
         ) : (
           <div className="space-y-4">
@@ -165,17 +205,6 @@ export default async function InscripcionesLanding() {
           </div>
         )}
       </section>
-
-      {past.length > 0 && (
-        <section className="mt-10">
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Eventos pasados</h2>
-          <div className="space-y-3">
-            {past.map((ev) => (
-              <PastCard key={ev.id} ev={ev} />
-            ))}
-          </div>
-        </section>
-      )}
 
       <p className="mt-10 text-center text-xs text-slate-400">CESQROO · cesqroo.com</p>
     </div>

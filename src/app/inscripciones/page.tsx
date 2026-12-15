@@ -31,8 +31,27 @@ function fmtRange(sat: string | null, sun: string | null) {
 const endDate = (e: EventCard) => e.sunday_date || e.saturday_date || null;
 const startDate = (e: EventCard) => e.saturday_date || e.sunday_date || null;
 
+function ComingSoonCard({ ev }: { ev: EventCard }) {
+  const dates = fmtRange(ev.saturday_date, ev.sunday_date);
+  return (
+    <div
+      aria-disabled="true"
+      className="flex cursor-default flex-col gap-3 rounded-xl border border-dashed border-slate-300 bg-white/60 p-6 dark:border-slate-700 dark:bg-slate-900/60 sm:flex-row sm:items-center sm:justify-between"
+    >
+      <div>
+        <h3 className="text-xl font-semibold text-slate-500 dark:text-slate-400">{ev.name}</h3>
+        {dates && <p className="mt-0.5 text-sm text-slate-400 dark:text-slate-500">{dates}</p>}
+      </div>
+      <span className="inline-flex shrink-0 items-center justify-center rounded-full bg-amber-100 px-4 py-1.5 text-sm font-semibold uppercase tracking-wide text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+        Próximamente
+      </span>
+    </div>
+  );
+}
+
 function UpcomingCard({ ev }: { ev: EventCard }) {
   const dates = fmtRange(ev.saturday_date, ev.sunday_date);
+  if (!ev.is_open) return <ComingSoonCard ev={ev} />;
   return (
     <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-900 sm:flex-row sm:items-center sm:justify-between">
       <Link href={eventPath(ev.slug, "resultados")} className="group block rounded-lg -m-1 p-1 hover:bg-slate-50 dark:hover:bg-slate-800/50">
@@ -112,9 +131,8 @@ export default async function InscripcionesLanding() {
 
   // Past = ended before today (shown regardless of open/closed, most recent first).
   const past = all.filter(isPast).sort((a, b) => (endDate(b) ?? "").localeCompare(endDate(a) ?? ""));
-  // Upcoming/current = not past AND open (drafts stay hidden), soonest first.
   const upcoming = all
-    .filter((e) => !isPast(e) && e.is_open)
+    .filter((e) => !isPast(e))
     .sort((a, b) => (startDate(a) ?? "9999").localeCompare(startDate(b) ?? "9999"));
 
   return (

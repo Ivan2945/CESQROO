@@ -227,7 +227,7 @@ export function searchOnly(question: string): RulesAnswer {
   return {
     status: "search_only",
     answer:
-      "El asistente con IA no está disponible en este momento (se alcanzó el límite gratuito del día). Estos son los artículos de los reglamentos que más se relacionan con tu pregunta, en orden de prioridad CESQROO → FEM → FEI. Revísalos o consulta en persona con el Comité Directivo del CESQROO.",
+      "El asistente con IA no está disponible en este momento. Estos son los artículos de los reglamentos que más se relacionan con tu pregunta, en orden de prioridad CESQROO → FEM → FEI. Revísalos o consulta en persona con el Comité Directivo del CESQROO.",
     citations: hits.map(({ chunk, source }) => ({
       chunkId: chunk.id,
       source,

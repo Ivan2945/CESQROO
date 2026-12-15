@@ -163,6 +163,9 @@ export default function ConfigEditor({
       else delete out[height];
       return out;
     });
+    if (on) {
+      setPointsSections((prev) => ({ ...prev, [height]: [...new Set([...(prev[height] ?? []), ...(sectionsByHeight[height] ?? [])])] }));
+    }
   }
   function setMixedSpeed(height: string, idx: number, speed: number) {
     setMixedClasses((prev) => ({ ...prev, [height]: (prev[height] ?? []).map((m, i) => (i === idx ? { ...m, speed } : m)) }));

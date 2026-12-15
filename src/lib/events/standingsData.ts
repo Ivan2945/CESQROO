@@ -20,68 +20,79 @@ import {
   type StandingsRule,
   type StandingEntryInput,
   type Championship,
+  type PointsEntity,
+  type PointsEligibility,
 } from "@/lib/scoring/standings";
+import { registeredEntryIds } from "@/lib/memberships/eligibility";
 import type { Status } from "@/lib/scoring/types";
 
 const num = (v: number | null | undefined) => (v == null ? null : Number(v));
 
 export type Scope = "mini_series" | "season";
 
-type ScopeRule = { basis: StandingsRule["basis"]; eligibility?: StandingsRule["eligibility"]; per_day_cap: StandingsRule["per_day_cap"] };
-type SeriesStandingsConfig = {
+export type ScopeRule = {
+  enabled?: boolean;
+  entity_by_height?: Record<string, PointsEntity>;
+  eligibility?: PointsEligibility;
+  per_day_cap?: "first_class" | "none";
+};
+type LegacyScopeRule = ScopeRule & { basis?: string; eligibility?: string };
+export type SeriesStandingsConfig = {
   sections?: string[];
   section_fallback?: string[];
-  rider_points_heights?: string[]; // heights whose Abierta scores by rider
-  rider_points_section?: string;
-  scopes?: Partial<Record<Scope, ScopeRule>>;
+  rider_points_heights?: string[];
+  scopes?: Partial<Record<Scope, LegacyScopeRule>>;
 };
 
-// Defaults when an event has no series yet (e.g. before the migration runs):
-// class basis, Abierta+Especial separate, Libre fallback, no cap.
 const DEFAULT_SECTIONS = ["Abierta", "Especial"];
 const DEFAULT_FALLBACK = ["Libre"];
-function resolveRule(cfg: SeriesStandingsConfig | null | undefined, scope: Scope): StandingsRule {
+
+export function normalizeScopeRule(cfg: SeriesStandingsConfig | null | undefined, scope: Scope): Required<ScopeRule> {
   const s = cfg?.scopes?.[scope];
+  const legacyElig: PointsEligibility =
+    s?.eligibility === "zero" || s?.eligibility === "exclude" || s?.eligibility === "all"
+      ? s.eligibility
+      : s?.basis === "registered"
+        ? "exclude"
+        : s?.eligibility === "circuit"
+          ? "zero"
+          : "all";
+  const entity: Record<string, PointsEntity> = { ...(s?.entity_by_height ?? {}) };
+  if (!s?.entity_by_height && scope === "season") for (const h of cfg?.rider_points_heights ?? []) entity[h] = "choice";
   return {
-    basis: s?.basis ?? "class",
-    eligibility: s?.eligibility ?? "all",
-    // House rule: a competitor scores only in its first class of the day by default.
-    per_day_cap: s?.per_day_cap ?? "first_class",
-    sections: cfg?.sections ?? DEFAULT_SECTIONS,
-    section_fallback: cfg?.section_fallback ?? DEFAULT_FALLBACK,
-    rider_points_heights: cfg?.rider_points_heights ?? [],
-    rider_points_section: cfg?.rider_points_section ?? "Abierta",
+    enabled: s?.enabled ?? s != null,
+    entity_by_height: entity,
+    eligibility: legacyElig,
+    per_day_cap: s?.per_day_cap === "none" ? "none" : "first_class",
   };
 }
 
-// Per-EVENT override (stored on event.config.standings). Lets an admin pick the
-// method per scope, or turn a scope off. A standalone show = both scopes off.
-export type EventScopeOverride = { enabled?: boolean; basis?: StandingsRule["basis"]; eligibility?: StandingsRule["eligibility"]; per_day_cap?: StandingsRule["per_day_cap"]; days?: string[] };
-export type EventStandingsCfg = { mini_series?: EventScopeOverride; season?: EventScopeOverride; rider_points_heights?: string[] };
+function resolveRule(cfg: SeriesStandingsConfig | null | undefined, scope: Scope): StandingsRule {
+  const r = normalizeScopeRule(cfg, scope);
+  return {
+    eligibility: r.eligibility,
+    entity_by_height: r.entity_by_height,
+    per_day_cap: r.per_day_cap,
+    sections: cfg?.sections ?? DEFAULT_SECTIONS,
+    section_fallback: cfg?.section_fallback ?? DEFAULT_FALLBACK,
+  };
+}
 
-// Effective rule + whether the scope is active for this event:
-// event override beats series default; a scope is on if the event enables it,
-// or (unset) if the series defines that scope.
+export type EventScopeOverride = { enabled?: boolean; days?: string[] };
+export type EventStandingsCfg = { mini_series?: EventScopeOverride; season?: EventScopeOverride };
+
 function effectiveRule(
   seriesCfg: SeriesStandingsConfig | null,
   eventCfg: EventStandingsCfg | undefined,
   scope: Scope
 ): { rule: StandingsRule; enabled: boolean } {
-  const base = resolveRule(seriesCfg, scope);
-  const ov = eventCfg?.[scope];
   return {
-    rule: {
-      ...base,
-      basis: ov?.basis ?? base.basis,
-      eligibility: ov?.eligibility ?? base.eligibility,
-      per_day_cap: ov?.per_day_cap ?? base.per_day_cap,
-      rider_points_heights: eventCfg?.rider_points_heights ?? base.rider_points_heights,
-    },
-    enabled: ov?.enabled ?? seriesCfg?.scopes?.[scope] != null,
+    rule: resolveRule(seriesCfg, scope),
+    enabled: eventCfg?.[scope]?.enabled ?? normalizeScopeRule(seriesCfg, scope).enabled,
   };
 }
 
-export type BinomioRiders = { flagged: string[]; registered: string[] };
+export type BinomioRiders = Record<string, string>;
 
 export type EventStandings = {
   title: string;
@@ -123,7 +134,7 @@ async function loadClasses(eventIds: string[]): Promise<ClassForStandings[]> {
   const [{ data: ent }, { data: setups }, { data: results }] = await Promise.all([
     supabaseAdmin
       .from("event_entries")
-      .select("id, event_id, rider_id, horse_id, rider_name, horse_name, height, section, days, status, club_id, circuit")
+      .select("id, event_id, rider_id, horse_id, rider_name, horse_name, height, section, days, status, club_id")
       .in("event_id", eventIds),
     supabaseAdmin.from("event_class_setup").select("event_id, height, day, format, params, start_order").in("event_id", eventIds),
     supabaseAdmin
@@ -132,10 +143,18 @@ async function loadClasses(eventIds: string[]): Promise<ClassForStandings[]> {
       .in("event_id", eventIds),
   ]);
 
-  const { data: evRows } = await supabaseAdmin.from("events").select("id, config").in("id", eventIds);
+  const { data: evRows } = await supabaseAdmin.from("events").select("id, config, series_id, saturday_date, sunday_date").in("id", eventIds);
   const evConfig = new Map((evRows ?? []).map((e) => [e.id, normalizeConfig(e.config)]));
+  const evDate = new Map((evRows ?? []).map((e) => [e.id, (e.saturday_date || e.sunday_date || "") as string]));
 
   const entries = (ent ?? []).filter((e) => (e.status ?? "active") !== "cancelled");
+  const regRider = new Set<string>();
+  const regPair = new Set<string>();
+  for (const ev of evRows ?? []) {
+    const reg = await registeredEntryIds(ev, entries.filter((e) => e.event_id === ev.id));
+    reg.rider.forEach((id) => regRider.add(id));
+    reg.pair.forEach((id) => regPair.add(id));
+  }
 
   const clubIds = [...new Set(entries.map((e) => e.club_id).filter(Boolean))] as string[];
   const { data: clubRows } = clubIds.length
@@ -196,44 +215,25 @@ async function loadClasses(eventIds: string[]): Promise<ClassForStandings[]> {
             binomioKey: `${e.rider_id ?? `name:${e.rider_name}`}::${e.horse_id ?? `name:${e.horse_name}`}`,
             riderKey: `${e.rider_id ?? `name:${e.rider_name}`}`,
             startNo: startNoOf.get(e.id),
-            circuit: !!e.circuit,
+            registeredRider: regRider.has(e.id),
+            registeredPair: regPair.has(e.id),
             rider: e.rider_name,
             horse: e.horse_name,
             club: e.club_id ? clubName.get(e.club_id) || "" : "",
           });
         }
         if (!inputs.length) continue;
-        classes.push({ eventId: eid, height, day, order: heightOrder(height), format: fmt, entries: inputs });
+        classes.push({ eventId: eid, height, day, date: evDate.get(eid) ?? "", order: heightOrder(height), format: fmt, entries: inputs });
       }
     }
   }
   return classes;
 }
 
-const NO_BINOMIO_RIDERS: BinomioRiders = { flagged: [], registered: [] };
-
 export async function getBinomioRiders(seriesId: string): Promise<BinomioRiders> {
-  const [{ data: flags }, { data: seasons }] = await Promise.all([
-    supabaseAdmin.from("standings_binomio_riders").select("rider_id").eq("series_id", seriesId),
-    supabaseAdmin.from("circuit_seasons").select("id, season").eq("series_id", seriesId).order("season", { ascending: false }).limit(1),
-  ]);
-  const flagged = (flags ?? []).map((f) => f.rider_id as string);
-
-  const seasonId = seasons?.[0]?.id as string | undefined;
-  if (!seasonId) return { flagged, registered: [] };
-
-  const { data: members } = await supabaseAdmin
-    .from("circuit_memberships")
-    .select("rider_id, circuit_membership_horses ( status )")
-    .eq("season_id", seasonId)
-    .eq("status", "active");
-  const masterIds = (members ?? [])
-    .filter((m) => ((m.circuit_membership_horses ?? []) as { status: string }[]).filter((h) => h.status === "active").length >= 2)
-    .map((m) => m.rider_id as string);
-  if (!masterIds.length) return { flagged, registered: [] };
-
-  const { data: showRiders } = await supabaseAdmin.from("show_riders").select("id").in("circuit_rider_id", masterIds);
-  return { flagged, registered: (showRiders ?? []).map((r) => r.id as string) };
+  const { data } = await supabaseAdmin.from("standings_binomio_riders").select("rider_id, created_at").eq("series_id", seriesId);
+  const fmt = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Cancun" });
+  return Object.fromEntries((data ?? []).map((r) => [r.rider_id as string, fmt.format(new Date(r.created_at as string))]));
 }
 
 // MINI-SERIES: a single event's two days combined (default), or any scope.
@@ -244,10 +244,9 @@ export async function getEventStandings(eventId: string, scope: Scope = "mini_se
   const { name: seriesName, cfg } = await resolveSeries((event as { series_id?: string }).series_id);
   const eventCfg = ((event.config ?? {}) as { standings?: EventStandingsCfg }).standings;
   const { rule, enabled } = effectiveRule(cfg, eventCfg, scope);
-  if (scope !== "season") rule.rider_points_heights = [];
   const seriesId = ((event as { series_id?: string }).series_id ?? null) as string | null;
-  const binomioRiders = scope === "season" && seriesId ? await getBinomioRiders(seriesId) : NO_BINOMIO_RIDERS;
-  rule.binomio_riders = [...binomioRiders.flagged, ...binomioRiders.registered];
+  const binomioRiders = seriesId ? await getBinomioRiders(seriesId) : {};
+  rule.binomio_from = binomioRiders;
   const normCfg = normalizeConfig(event.config);
   rule.points_sections_by_height = resolvePointsSectionsByHeight(normCfg);
   const allowed = new Set(scopeDays(normCfg, eventCfg?.[scope]));
@@ -260,10 +259,9 @@ export async function getEventStandings(eventId: string, scope: Scope = "mini_se
 export async function getSeriesStandings(seriesId: string, scope: Scope = "season"): Promise<EventStandings> {
   const { name: seriesName, cfg } = await resolveSeries(seriesId);
   const rule = resolveRule(cfg, scope);
-  if (scope !== "season") rule.rider_points_heights = [];
-  const binomioRiders = scope === "season" ? await getBinomioRiders(seriesId) : NO_BINOMIO_RIDERS;
-  rule.binomio_riders = [...binomioRiders.flagged, ...binomioRiders.registered];
-  const enabled = cfg?.scopes?.[scope] != null;
+  const binomioRiders = await getBinomioRiders(seriesId);
+  rule.binomio_from = binomioRiders;
+  const enabled = normalizeScopeRule(cfg, scope).enabled;
   const { data: evs } = await supabaseAdmin.from("events").select("id, config").eq("series_id", seriesId);
   const included = (evs ?? []).filter(
     (e) => (((e.config ?? {}) as { standings?: EventStandingsCfg }).standings?.[scope]?.enabled ?? true) !== false

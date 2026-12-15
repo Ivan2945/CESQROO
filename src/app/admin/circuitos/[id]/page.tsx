@@ -6,6 +6,8 @@ import { normalizeConfig, TEMPLATE_CONFIG } from "@/lib/events/config";
 import ConfigEditor from "@/app/admin/events/[id]/config/ConfigEditor";
 import { updateSeriesAction } from "../actions";
 import DeleteSeriesButton from "../DeleteSeriesButton";
+import PointsRulesEditor from "./PointsRulesEditor";
+import { normalizeScopeRule, type SeriesStandingsConfig } from "@/lib/events/standingsData";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +20,7 @@ export default async function CircuitoPage({ params }: { params: Promise<{ id: s
   const { id } = await params;
 
   const [{ data: s }, { data: regions }, { count: events }] = await Promise.all([
-    supabaseAdmin.from("series").select("id, name, slug, subdomain, region_id, is_active, default_config").eq("id", id).maybeSingle(),
+    supabaseAdmin.from("series").select("id, name, slug, subdomain, region_id, is_active, default_config, standings_config").eq("id", id).maybeSingle(),
     supabaseAdmin.from("regions").select("id, name").order("name"),
     supabaseAdmin.from("events").select("id", { count: "exact", head: true }).eq("series_id", id),
   ]);
@@ -75,6 +77,15 @@ export default async function CircuitoPage({ params }: { params: Promise<{ id: s
           Cambiar el nombre corto cambia las URLs de los eventos que se guarden después; los enlaces ya compartidos no se actualizan.
         </p>
       </section>
+
+      <PointsRulesEditor
+        seriesId={s.id}
+        heights={normalizeConfig(s.default_config ?? TEMPLATE_CONFIG).heights.filter((h) => h.toLowerCase() !== "cruces")}
+        initial={{
+          mini_series: normalizeScopeRule(s.standings_config as SeriesStandingsConfig | null, "mini_series"),
+          season: normalizeScopeRule(s.standings_config as SeriesStandingsConfig | null, "season"),
+        }}
+      />
 
       <ConfigEditor
         mode="series"

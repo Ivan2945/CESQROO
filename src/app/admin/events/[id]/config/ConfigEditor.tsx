@@ -205,17 +205,9 @@ export default function ConfigEditor({
   const initSt = initialConfig.standings;
   const modeOf = (s?: { enabled?: boolean }): ScopeMode => (s?.enabled === true ? "on" : s?.enabled === false ? "off" : "inherit");
   const [miniMode, setMiniMode] = useState<ScopeMode>(modeOf(initSt?.mini_series));
-  const [miniBasis, setMiniBasis] = useState<"class" | "registered">(initSt?.mini_series?.basis ?? "class");
-  const [miniElig, setMiniElig] = useState<"all" | "circuit">(initSt?.mini_series?.eligibility ?? "all");
-  const [miniCap, setMiniCap] = useState<"first_class" | "none">(initSt?.mini_series?.per_day_cap ?? "none");
   const [seasonMode, setSeasonMode] = useState<ScopeMode>(modeOf(initSt?.season));
-  const [seasonBasis, setSeasonBasis] = useState<"class" | "registered">(initSt?.season?.basis ?? "registered");
-  const [seasonElig, setSeasonElig] = useState<"all" | "circuit">(initSt?.season?.eligibility ?? "all");
-  const [seasonCap, setSeasonCap] = useState<"first_class" | "none">(initSt?.season?.per_day_cap ?? "first_class");
   const [miniDays, setMiniDays] = useState<string[]>(initSt?.mini_series?.days ?? []);
   const [seasonDays, setSeasonDays] = useState<string[]>(initSt?.season?.days ?? []);
-  const [riderOverride, setRiderOverride] = useState<boolean>(Array.isArray(initSt?.rider_points_heights));
-  const [riderHeights, setRiderHeights] = useState<string[]>(initSt?.rider_points_heights ?? []);
   // Which sections earn championship points at each height (weekend + season).
   const [pointsSections, setPointsSections] = useState<Record<string, string[]>>(resolvePointsSectionsByHeight(initialConfig));
   const togglePointsSection = (h: string, s: string) =>
@@ -224,8 +216,6 @@ export default function ConfigEditor({
       const next = cur.includes(s) ? cur.filter((x) => x !== s) : [...cur, s];
       return { ...prev, [h]: next };
     });
-  const toggleRiderHeight = (h: string) =>
-    setRiderHeights((prev) => (prev.includes(h) ? prev.filter((x) => x !== h) : [...prev, h]));
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState<{ type: "ok" | "err"; msg: string } | null>(null);
 
@@ -418,9 +408,8 @@ export default function ConfigEditor({
     const out: EventStandingsConfig = {};
     const validMiniDays = miniDays.filter((d) => days.includes(d));
     const validSeasonDays = seasonDays.filter((d) => days.includes(d));
-    if (miniMode !== "inherit") out.mini_series = miniMode === "on" ? { enabled: true, basis: miniBasis, eligibility: miniElig, per_day_cap: miniCap, ...(validMiniDays.length ? { days: validMiniDays } : {}) } : { enabled: false };
-    if (seasonMode !== "inherit") out.season = seasonMode === "on" ? { enabled: true, basis: seasonBasis, eligibility: seasonElig, per_day_cap: seasonCap, ...(validSeasonDays.length ? { days: validSeasonDays } : {}) } : { enabled: false };
-    if (riderOverride) out.rider_points_heights = riderHeights;
+    if (miniMode !== "inherit") out.mini_series = miniMode === "on" ? { enabled: true, ...(validMiniDays.length ? { days: validMiniDays } : {}) } : { enabled: false };
+    if (seasonMode !== "inherit") out.season = seasonMode === "on" ? { enabled: true, ...(validSeasonDays.length ? { days: validSeasonDays } : {}) } : { enabled: false };
     // Persist the per-height scoring sections, filtered to current heights/sections.
     const psbh: Record<string, string[]> = {};
     for (const h of heights) {
@@ -1227,8 +1216,8 @@ export default function ConfigEditor({
       <section className={card}>
         <h3 className={h2}>Premiación / Puntos</h3>
         <p className="mb-4 text-xs text-slate-500">
-          Cómo este evento otorga puntos. <b>Heredar</b> usa la configuración de la serie; <b>Desactivar</b> = show
-          independiente sin puntos.
+          Si este evento otorga puntos. <b>Heredar</b> usa el circuito; <b>Desactivar</b> = show independiente sin
+          puntos. Cómo se calculan los puntos se configura en Circuitos.
         </p>
 
         {/* Mini-serie */}
@@ -1242,18 +1231,6 @@ export default function ConfigEditor({
             </select>
             {miniMode === "on" && (
               <>
-                <select value={miniBasis} onChange={(e) => setMiniBasis(e.target.value as "class" | "registered")} className={input}>
-                  <option value="class">Por clase (todos)</option>
-                  <option value="registered">Registrados (re-ranqueo)</option>
-                </select>
-                <select value={miniElig} onChange={(e) => setMiniElig(e.target.value as "all" | "circuit")} className={input}>
-                  <option value="all">Puntúan todos</option>
-                  <option value="circuit">Solo inscritos al circuito</option>
-                </select>
-                <select value={miniCap} onChange={(e) => setMiniCap(e.target.value as "first_class" | "none")} className={input}>
-                  <option value="none">Sin tope por día</option>
-                  <option value="first_class">Tope: 1ª prueba del día</option>
-                </select>
                 <div className="flex w-full flex-wrap items-center gap-2">
                   <span className="text-xs font-semibold text-slate-500">Días que cuentan:</span>
                   {days.map((d) => {
@@ -1285,18 +1262,6 @@ export default function ConfigEditor({
             </select>
             {seasonMode === "on" && (
               <>
-                <select value={seasonBasis} onChange={(e) => setSeasonBasis(e.target.value as "class" | "registered")} className={input}>
-                  <option value="class">Por clase (todos)</option>
-                  <option value="registered">Registrados (re-ranqueo)</option>
-                </select>
-                <select value={seasonElig} onChange={(e) => setSeasonElig(e.target.value as "all" | "circuit")} className={input}>
-                  <option value="all">Puntúan todos</option>
-                  <option value="circuit">Solo inscritos al circuito</option>
-                </select>
-                <select value={seasonCap} onChange={(e) => setSeasonCap(e.target.value as "first_class" | "none")} className={input}>
-                  <option value="none">Sin tope por día</option>
-                  <option value="first_class">Tope: 1ª prueba del día</option>
-                </select>
                 <div className="flex w-full flex-wrap items-center gap-2">
                   <span className="text-xs font-semibold text-slate-500">Días que cuentan:</span>
                   {days.map((d) => {
@@ -1315,35 +1280,6 @@ export default function ConfigEditor({
               </>
             )}
           </div>
-        </div>
-
-        {/* Rider-scored heights */}
-        <div>
-          <label className="flex items-center gap-2 text-sm font-semibold text-slate-700">
-            <input type="checkbox" className="accent-blue-600" checked={riderOverride} onChange={(e) => setRiderOverride(e.target.checked)} />
-            Personalizar alturas con puntos por jinete (sección Abierta)
-          </label>
-          {riderOverride ? (
-            <div className="mt-2 flex flex-wrap gap-2">
-              {heights.map((h) => {
-                const on = riderHeights.includes(h);
-                return (
-                  <label
-                    key={h}
-                    className={
-                      "inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-sm " +
-                      (on ? "border-amber-500 bg-amber-50 text-amber-800" : "border-slate-300 bg-white text-slate-600")
-                    }
-                  >
-                    <input type="checkbox" className="accent-amber-600" checked={on} onChange={() => toggleRiderHeight(h)} />
-                    {h}
-                  </label>
-                );
-              })}
-            </div>
-          ) : (
-            <p className="mt-1 text-xs text-slate-500">Si no se personaliza, se heredan las alturas de la serie (CESQROO: 40/60/75).</p>
-          )}
         </div>
 
         <div className="mt-6 border-t border-slate-200 pt-4 dark:border-slate-700">

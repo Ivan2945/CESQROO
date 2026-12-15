@@ -23,7 +23,7 @@ function pointsAt(rank: number, starters: number): number {
 // A starter is anyone who didn't fail to present (NP excluded). EL/RT still
 // started. FC/T started but score 0 points.
 function isStarter(s: ScoredRow["status"]): boolean {
-  return s !== "NP";
+  return s !== "NP" && s !== "FC" && s !== "T";
 }
 
 // Compute championship points per binomio (by id) for one class on one day.

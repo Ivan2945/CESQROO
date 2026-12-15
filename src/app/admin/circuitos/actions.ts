@@ -7,6 +7,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { normalizeConfig, TEMPLATE_CONFIG, type EventConfig } from "@/lib/events/config";
 import { slugPart } from "@/lib/events/slug";
 import type { ActionResult } from "@/lib/types/actions";
+import type { ScopeRule, SeriesStandingsConfig } from "@/lib/events/standingsData";
 
 const text = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
 
@@ -99,4 +100,31 @@ export async function applyCircuitDefaultsAction(eventId: string): Promise<Actio
   if (error) return { ok: false, message: error.message };
   revalidatePath(`/admin/events/${eventId}/config`);
   return { ok: true, data: undefined, message: "Valores del circuito aplicados." };
+}
+
+export async function saveSeriesPointsAction(
+  seriesId: string,
+  scopes: { mini_series: ScopeRule; season: ScopeRule }
+): Promise<ActionResult<void>> {
+  if (!(await isAdminApi())) return { ok: false, message: "Solo administradores." };
+  const { data: ser } = await supabaseAdmin.from("series").select("standings_config").eq("id", seriesId).maybeSingle();
+  if (!ser) return { ok: false, message: "Circuito no encontrado." };
+  const prev = (ser.standings_config ?? {}) as SeriesStandingsConfig;
+  const clean = (r: ScopeRule): ScopeRule => ({
+    enabled: !!r.enabled,
+    eligibility: r.eligibility === "zero" || r.eligibility === "exclude" ? r.eligibility : "all",
+    per_day_cap: r.per_day_cap === "none" ? "none" : "first_class",
+    entity_by_height: Object.fromEntries(
+      Object.entries(r.entity_by_height ?? {}).filter(([, v]) => v === "rider" || v === "choice")
+    ),
+  });
+  const next: SeriesStandingsConfig = {
+    ...(prev.sections ? { sections: prev.sections } : {}),
+    ...(prev.section_fallback ? { section_fallback: prev.section_fallback } : {}),
+    scopes: { mini_series: clean(scopes.mini_series), season: clean(scopes.season) },
+  };
+  const { error } = await supabaseAdmin.from("series").update({ standings_config: next }).eq("id", seriesId);
+  if (error) return { ok: false, message: error.message };
+  revalidatePath(`/admin/circuitos/${seriesId}`);
+  return { ok: true, data: undefined, message: "Puntos guardados." };
 }

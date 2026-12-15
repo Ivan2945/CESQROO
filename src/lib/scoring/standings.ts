@@ -24,27 +24,27 @@ import { scoreClass } from "./formats";
 import { sectionPoints } from "./points";
 import type { ClassFormat, ScoreInput } from "./types";
 
+export type PointsEntity = "binomio" | "rider" | "choice";
+export type PointsEligibility = "all" | "zero" | "exclude";
+
 export type StandingsRule = {
-  basis: "class" | "registered";
-  // Who may earn points in NON rider-scored classes: everyone, or only entries
-  // flagged "Inscrito Circuito" at sign-up. Rider-scored classes always pay all.
-  eligibility: "all" | "circuit";
+  eligibility: PointsEligibility;
+  entity_by_height: Record<string, PointsEntity>;
+  binomio_from?: Record<string, string>;
   sections: string[]; // scored separately, in this order
   section_fallback: string[]; // used at a height with none of `sections` present
   // When set, the authoritative map of which sections score at each height
   // (overrides sections/section_fallback). Keyed by height → scoring sections.
   points_sections_by_height?: Record<string, string[]>;
   per_day_cap: "first_class" | "none" | { max: number };
-  rider_points_heights?: string[]; // heights whose Abierta scores by RIDER
-  rider_points_section?: string; // defaults to "Abierta"
-  binomio_riders?: string[];
 };
 
 // A binomio's inputs for one class, plus the metadata standings need.
 export type StandingEntryInput = ScoreInput & {
   binomioKey: string; // STABLE rider+horse identity (e.g. riderId::horseId)
   riderKey: string; // STABLE rider identity (e.g. riderId)
-  circuit: boolean; // the "Inscrito Circuito" sign-up flag
+  registeredRider: boolean;
+  registeredPair: boolean;
   startNo?: number; // running order within the class (for "first horse" tie-break)
   rider?: string;
   horse?: string;
@@ -55,6 +55,7 @@ export type ClassForStandings = {
   eventId: string;
   height: string;
   day: string;
+  date: string;
   order: number; // chronological order of this class within its day (0,1,2,…)
   format: ClassFormat;
   entries: StandingEntryInput[];
@@ -126,14 +127,14 @@ function applyPerDayCap(parts: Participation[], rule: StandingsRule, firstByKeyD
     // sections that don't award points), so an earlier non-scoring ride (e.g.
     // Libre at a height whose points go to Abierta) still uses up the cap.
     parts.forEach((p, i) => {
-      const first = firstByKeyDay.get(`${p.entity}|${p.key}|${p.day}`);
+      const first = firstByKeyDay.get(`${p.entity}|${p.key}|${p.eventId}|${p.day}`);
       if (first != null && p.order === first) counted.add(i);
     });
     return counted;
   }
   const groups = new Map<string, number[]>();
   parts.forEach((p, i) => {
-    const k = `${p.key}|${p.day}`;
+    const k = `${p.key}|${p.eventId}|${p.day}`;
     (groups.get(k) ?? groups.set(k, []).get(k)!).push(i);
   });
   for (const idxs of groups.values()) {
@@ -163,10 +164,13 @@ function rankRows(rows: StandingRow[]): StandingRow[] {
 export function computeStandings(classes: ClassForStandings[], rule: StandingsRule): Championship[] {
   const heights = [...new Set(classes.map((c) => c.height))];
   const sectionsByHeight = new Map(heights.map((h) => [h, sectionsForHeight(classes, h, rule)]));
-  const riderHeights = new Set(rule.rider_points_heights ?? []);
-  const riderSection = rule.rider_points_section ?? "Abierta";
-  const binomioRiders = new Set(rule.binomio_riders ?? []);
-  const isRiderHeight = (h: string, s: string) => riderHeights.has(h) && s === riderSection;
+  const scoresByRider = (cls: ClassForStandings, e: StandingEntryInput) => {
+    const entity = rule.entity_by_height[cls.height] ?? "binomio";
+    if (entity === "rider") return true;
+    if (entity === "binomio") return false;
+    const from = rule.binomio_from?.[e.riderKey];
+    return !(from && from <= cls.date && from.slice(0, 4) === cls.date.slice(0, 4));
+  };
 
   const poolsFor = (cls: ClassForStandings): { label: string; sections: string[] }[] => {
     const scoring = sectionsByHeight.get(cls.height) ?? [];
@@ -182,15 +186,13 @@ export function computeStandings(classes: ClassForStandings[], rule: StandingsRu
   const labelsByHeight = new Map<string, string[]>();
   for (const cls of classes) {
     for (const { label: section, sections: poolSections } of poolsFor(cls)) {
-      const riderHeight = isRiderHeight(cls.height, section);
-      const byRider = (e: StandingEntryInput) => riderHeight && !binomioRiders.has(e.riderKey);
+      const byRider = (e: StandingEntryInput) => scoresByRider(cls, e);
       const inSection = cls.entries.filter((e) => poolSections.includes(e.section));
       if (inSection.length === 0) continue;
 
-      const eligible = (e: StandingEntryInput) => riderHeight || rule.eligibility !== "circuit" || !!e.circuit;
-      // Ranking pool: "registered" re-ranks only the eligible; "class" ranks the
-      // full section (ineligible occupy places but earn nothing).
-      const rankPool = rule.basis === "registered" ? inSection.filter(eligible) : inSection;
+      const eligible = (e: StandingEntryInput) =>
+        rule.eligibility === "all" || (byRider(e) ? e.registeredRider : e.registeredPair);
+      const rankPool = rule.eligibility === "exclude" ? inSection.filter(eligible) : inSection;
       if (rankPool.length === 0) continue;
 
       const scored = scoreClass(cls.format, rankPool.map(strip));
@@ -237,11 +239,21 @@ export function computeStandings(classes: ClassForStandings[], rule: StandingsRu
     for (const e of c.entries) {
       if (e.r1?.status === "NP") continue; // didn't actually compete → doesn't use the cap
       const order = c.order * 10000 + (e.startNo ?? 9999);
-      noteFirst("binomio", e.binomioKey, c.day, order);
-      noteFirst("rider", e.riderKey, c.day, order);
+      noteFirst("binomio", e.binomioKey, `${c.eventId}|${c.day}`, order);
+      noteFirst("rider", e.riderKey, `${c.eventId}|${c.day}`, order);
     }
   }
   const counted = applyPerDayCap(parts, rule, firstByKeyDay);
+  const firstInClass = new Map<string, number>();
+  parts.forEach((p) => {
+    if (p.entity !== "rider") return;
+    const k = `${p.key}|${p.eventId}|${p.day}|${p.height}`;
+    const cur = firstInClass.get(k);
+    if (cur == null || p.order < cur) firstInClass.set(k, p.order);
+  });
+  parts.forEach((p, i) => {
+    if (p.entity === "rider" && firstInClass.get(`${p.key}|${p.eventId}|${p.day}|${p.height}`) !== p.order) counted.delete(i);
+  });
 
   // 3) Group by (height × section), sum counted points per key.
   const groups = new Map<string, Map<string, StandingRow>>();

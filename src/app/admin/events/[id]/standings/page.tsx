@@ -3,13 +3,13 @@ import { requireClubAdmin } from "@/lib/auth/requireClubAdmin";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getEventStandings, getSeriesStandings, type Scope, type EventStandings } from "@/lib/events/standingsData";
 import { normalizeConfig } from "@/lib/events/config";
-import { toggleBinomioRiderAction } from "./actions";
+import SwitchBinomioButton from "./SwitchBinomioButton";
 
 const fmtPts = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
 export const dynamic = "force-dynamic";
 
-const basisLabel: Record<string, string> = { registered: "registrados (campeonato)", class: "clase (todos)" };
+const eligLabel: Record<string, string> = { all: "todos puntúan", zero: "no registrados sin puntos", exclude: "no registrados excluidos" };
 const scopeLabel: Record<Scope, string> = { mini_series: "Mini-serie (2 días)", season: "Temporada (toda la serie)" };
 
 function capLabel(cap: EventStandings["rule"]["per_day_cap"]) {
@@ -52,34 +52,13 @@ export default async function StandingsPage({
   // events, so it keeps the single Puntos column.
   const miniDays = scope === "mini_series" ? normalizeConfig(event.config).days : [];
 
-  const riderHeights = new Set(data.rule.rider_points_heights ?? []);
-  const riderSection = data.rule.rider_points_section ?? "Abierta";
-  const flagged = new Set(data.binomioRiders.flagged);
-  const registered = new Set(data.binomioRiders.registered);
-  const canToggle = scope === "season" && !!data.seriesId;
-  const modeCell = (riderKey: string) => {
-    if (riderKey.startsWith("name:")) return <span className="text-xs text-slate-400">—</span>;
-    if (registered.has(riderKey))
-      return <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">Binomio (2 caballos inscritos)</span>;
-    const on = flagged.has(riderKey);
-    return (
-      <form action={toggleBinomioRiderAction}>
-        <input type="hidden" name="series_id" value={data.seriesId ?? ""} />
-        <input type="hidden" name="rider_id" value={riderKey} />
-        <input type="hidden" name="event_id" value={id} />
-        <input type="hidden" name="on" value={on ? "0" : "1"} />
-        <button
-          className={
-            "rounded-md border px-2 py-0.5 text-xs font-semibold " +
-            (on
-              ? "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
-              : "border-slate-300 text-slate-600 hover:bg-slate-100 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-800")
-          }
-        >
-          {on ? "Binomio (avisó) · volver a jinete" : "Puntuar por binomio"}
-        </button>
-      </form>
-    );
+  const canToggle = !!data.seriesId;
+  const modeCell = (r: { key: string; riderKey: string }) => {
+    if (r.riderKey.startsWith("name:")) return <span className="text-xs text-slate-400">—</span>;
+    const from = data.binomioRiders[r.riderKey];
+    if (from) return <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">Binomio desde {from}</span>;
+    if (r.key !== r.riderKey) return null;
+    return <SwitchBinomioButton seriesId={data.seriesId ?? ""} riderId={r.riderKey} eventId={id} />;
   };
 
   const tab = (s: Scope, label: string) => (
@@ -113,7 +92,7 @@ export default async function StandingsPage({
         {data.enabled && (
           <>
             <span aria-hidden>·</span>
-            <span>Puntos por <b className="text-slate-700 dark:text-slate-200">{basisLabel[data.rule.basis] ?? data.rule.basis}</b></span>
+            <span>Elegibilidad: <b className="text-slate-700 dark:text-slate-200">{eligLabel[data.rule.eligibility] ?? data.rule.eligibility}</b></span>
             <span aria-hidden>·</span>
             <span>{capLabel(data.rule.per_day_cap)}</span>
           </>
@@ -162,7 +141,7 @@ export default async function StandingsPage({
               });
             }
             const placeOf = (r: typeof c.rows[number]) => (present.length > 0 ? places.get(r.key) ?? r.place : r.place);
-            const showMode = canToggle && riderHeights.has(c.height) && c.section === riderSection;
+            const showMode = canToggle && data.rule.entity_by_height[c.height] === "choice";
             return (
               <section key={`${c.height}|${c.section}`} className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900">
                 <div className="mb-3 flex items-baseline gap-2">
@@ -223,7 +202,7 @@ export default async function StandingsPage({
                           ) : (
                             <td className="py-2 pr-3 text-right font-semibold tabular-nums">{fmtPts(r.points)}</td>
                           )}
-                          {showMode && <td className="py-2 pr-3">{modeCell(r.riderKey)}</td>}
+                          {showMode && <td className="py-2 pr-3">{modeCell(r)}</td>}
                         </tr>
                       ))}
                     </tbody>

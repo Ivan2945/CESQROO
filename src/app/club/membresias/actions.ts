@@ -6,6 +6,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getSeason } from "@/lib/memberships/data";
 import { assignHorseFees } from "@/lib/memberships/fees";
 import type { ActionResult } from "@/lib/types/actions";
+import { nameKey, splitFullName } from "@/lib/memberships/bulkMatch";
 
 function todayCancun() {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Cancun" }).format(new Date());
@@ -268,5 +269,128 @@ export async function saveSeasonAction(input: {
     return { ok: true, data: undefined, message: "Temporada guardada." };
   } catch (e) {
     return { ok: false, message: e instanceof Error ? e.message : "Error al guardar temporada." };
+  }
+}
+
+export type BulkItem = {
+  riderId?: string | null;
+  riderName?: string | null;
+  horses: { horseId?: string | null; horseName?: string | null }[];
+};
+
+export type BulkResult = { rider: string; ok: boolean; message: string; newRider: boolean; newHorses: number; horses: number };
+
+export async function bulkRegisterAction(input: { seasonId: string; clubId?: string | null; items: BulkItem[] }): Promise<ActionResult<BulkResult[]>> {
+  try {
+    const ctx = await context();
+    const clubId = ctx.isAdmin ? input.clubId ?? null : ctx.clubId;
+    if (!clubId) return { ok: false, message: "Seleccione un club." };
+    if (!input.items?.length) return { ok: false, message: "No hay jinetes para inscribir." };
+    if (input.items.length > 200) return { ok: false, message: "Máximo 200 jinetes por inscripción." };
+
+    const season = await getSeason(input.seasonId);
+    if (!season) return { ok: false, message: "Temporada no encontrada." };
+    if (!season.registration_open && !ctx.isAdmin) return { ok: false, message: "El registro de esta temporada está cerrado." };
+
+    const [{ data: clubRiders }, { data: clubHorses }] = await Promise.all([
+      supabaseAdmin.from("riders").select("id").eq("club_id", clubId),
+      supabaseAdmin.from("horses").select("id").eq("club_id", clubId),
+    ]);
+    const riderIds = new Set((clubRiders ?? []).map((r) => r.id as string));
+    const horseIds = new Set((clubHorses ?? []).map((h) => h.id as string));
+    const createdHorses = new Map<string, string>();
+
+    const results: BulkResult[] = [];
+
+    for (const item of input.items) {
+      const label = (item.riderName ?? "").trim() || "Jinete";
+      const res: BulkResult = { rider: label, ok: false, message: "", newRider: false, newHorses: 0, horses: 0 };
+      try {
+        let riderId = item.riderId ?? null;
+        if (riderId) {
+          if (!riderIds.has(riderId)) throw new Error("El jinete no pertenece a este club.");
+        } else {
+          const full = (item.riderName ?? "").trim().replace(/\s+/g, " ");
+          if (!full) throw new Error("Falta el nombre del jinete.");
+          const { first_name, last_name } = splitFullName(full);
+          const { data, error } = await supabaseAdmin
+            .from("riders")
+            .insert({ club_id: clubId, first_name, last_name, full_name: full, status: "active" })
+            .select("id")
+            .single();
+          if (error) throw new Error(error.message);
+          riderId = data.id as string;
+          riderIds.add(riderId);
+          res.newRider = true;
+        }
+
+        const horseList: string[] = [];
+        for (const h of item.horses ?? []) {
+          let hid = h.horseId ?? null;
+          if (hid) {
+            if (!horseIds.has(hid)) throw new Error("Un caballo no pertenece a este club.");
+          } else {
+            const name = (h.horseName ?? "").trim().replace(/\s+/g, " ");
+            if (!name) continue;
+            const k = nameKey(name);
+            hid = createdHorses.get(k) ?? null;
+            if (!hid) {
+              const { data, error } = await supabaseAdmin.from("horses").insert({ club_id: clubId, name, status: "active" }).select("id").single();
+              if (error) throw new Error(error.message);
+              hid = data.id as string;
+              createdHorses.set(k, hid);
+              horseIds.add(hid);
+              res.newHorses += 1;
+            }
+          }
+          if (!horseList.includes(hid)) horseList.push(hid);
+        }
+
+        const { data: existing } = await supabaseAdmin
+          .from("circuit_memberships")
+          .select("id, status")
+          .eq("season_id", season.id)
+          .eq("rider_id", riderId)
+          .maybeSingle();
+
+        let membershipId: string;
+        let pending = horseList;
+        if (existing?.status === "active") {
+          membershipId = existing.id as string;
+        } else {
+          const reg = await registerMemberAction({ seasonId: season.id, clubId, riderId, horseId: horseList[0] ?? null });
+          if (!reg || !reg.ok) throw new Error(reg?.message ?? "No se pudo inscribir.");
+          const { data: m } = await supabaseAdmin
+            .from("circuit_memberships")
+            .select("id")
+            .eq("season_id", season.id)
+            .eq("rider_id", riderId)
+            .single();
+          membershipId = m!.id as string;
+          pending = horseList.slice(1);
+          if (horseList[0]) res.horses += 1;
+        }
+
+        for (const hid of pending) {
+          const err = await attachHorse(membershipId, clubId, riderId, hid, ctx.userId, season.extra_horse_fee_mxn);
+          if (err && err !== "Ese caballo ya está en la membresía.") throw new Error(err);
+          if (!err) res.horses += 1;
+        }
+
+        res.ok = true;
+        res.message = existing?.status === "active" ? "Caballos agregados a su membresía" : "Inscrito";
+      } catch (e) {
+        res.message = e instanceof Error ? e.message : "Error";
+      }
+      results.push(res);
+    }
+
+    refresh();
+    revalidatePath("/club/riders");
+    revalidatePath("/club/horses");
+    const okCount = results.filter((r) => r.ok).length;
+    return { ok: true, data: results, message: `${okCount} de ${results.length} jinetes procesados.` };
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : "Error en la inscripción múltiple." };
   }
 }

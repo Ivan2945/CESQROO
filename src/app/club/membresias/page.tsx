@@ -2,6 +2,7 @@ import { requireClubAdmin } from "@/lib/auth/requireClubAdmin";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getClubRoster, getMemberships, getSeasons } from "@/lib/memberships/data";
 import MembershipsClient from "./MembershipsClient";
+import { addDaysISO, cogginsStatus, latestByHorse, todayISO, type TestStatus } from "../ui";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -26,7 +27,16 @@ export default async function MembershipsPage({ searchParams }: { searchParams?:
   const activeClubId = isAdmin ? (sp.club || null) : clubId;
 
   const memberships = season ? await getMemberships(season.id, activeClubId) : [];
-  const roster = activeClubId ? await getClubRoster(activeClubId) : { riders: [], horses: [] };
+  const roster = activeClubId ? await getClubRoster(activeClubId) : { riders: [], horses: [], links: {} };
+
+  const coggins: Record<string, TestStatus> = {};
+  if (activeClubId) {
+    const { data: tests } = await supabaseAdmin.from("horse_tests").select("horse_id, test_date, expires_on, result").eq("club_id", activeClubId);
+    const latest = latestByHorse((tests ?? []) as { horse_id: string; test_date: string; expires_on: string; result: string | null }[]);
+    const today = todayISO();
+    const in30 = addDaysISO(30);
+    for (const h of roster.horses) coggins[h.id] = cogginsStatus(latest.get(h.id), today, in30);
+  }
 
   return (
     <MembershipsClient
@@ -38,6 +48,7 @@ export default async function MembershipsPage({ searchParams }: { searchParams?:
       clubId={activeClubId}
       memberships={memberships}
       roster={roster}
+      coggins={coggins}
     />
   );
 }

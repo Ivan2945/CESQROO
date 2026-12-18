@@ -129,17 +129,21 @@ export async function getMemberships(seasonId: string, clubId: string | null): P
 }
 
 export async function getClubRoster(clubId: string) {
-  const [{ data: riders, error: rErr }, { data: horses, error: hErr }] = await Promise.all([
+  const [{ data: riders, error: rErr }, { data: horses, error: hErr }, { data: links }] = await Promise.all([
     supabaseAdmin
       .from("riders")
       .select("id, full_name, first_name, last_name, status")
       .eq("club_id", clubId)
       .order("last_name", { ascending: true }),
     supabaseAdmin.from("horses").select("id, name, status").eq("club_id", clubId).order("name", { ascending: true }),
+    supabaseAdmin.from("rider_horses").select("rider_id, horse_id").eq("club_id", clubId),
   ]);
   if (rErr) throw new Error(rErr.message);
   if (hErr) throw new Error(hErr.message);
+  const linkMap: Record<string, string[]> = {};
+  for (const l of links ?? []) (linkMap[l.rider_id as string] ??= []).push(l.horse_id as string);
   return {
+    links: linkMap,
     riders: (riders ?? [])
       .filter((r) => (r.status ?? "active") === "active")
       .map((r) => ({ id: r.id as string, name: (r.full_name as string) || [r.first_name, r.last_name].filter(Boolean).join(" ") })),

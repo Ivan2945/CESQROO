@@ -4,6 +4,8 @@ import { useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import type { Membership, Season } from "@/lib/memberships/data";
 import { membershipTotal } from "@/lib/memberships/fees";
+import type { TestStatus } from "../ui";
+import BulkSignup from "./BulkSignup";
 import {
   addHorseAction,
   registerMemberAction,
@@ -41,6 +43,7 @@ export default function MembershipsClient({
   clubId,
   memberships,
   roster,
+  coggins,
 }: {
   isAdmin: boolean;
   seasons: Season[];
@@ -49,7 +52,8 @@ export default function MembershipsClient({
   series: Option[];
   clubId: string | null;
   memberships: Membership[];
-  roster: { riders: Option[]; horses: Option[] };
+  roster: { riders: Option[]; horses: Option[]; links: Record<string, string[]> };
+  coggins: Record<string, TestStatus>;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -146,6 +150,18 @@ export default function MembershipsClient({
 
       {msg ? (
         <p className={"text-sm font-semibold " + (msg.ok ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400")}>{msg.text}</p>
+      ) : null}
+
+      {season && canEdit && clubId ? (
+        <BulkSignup
+          key={`${season.id}-${clubId}`}
+          season={season}
+          clubId={clubId}
+          roster={roster}
+          coggins={coggins}
+          memberships={active}
+          onDone={() => router.refresh()}
+        />
       ) : null}
 
       {season && canEdit ? (

@@ -80,3 +80,99 @@ export function NoClub() {
     </div>
   );
 }
+
+export type TestStatus = "expired" | "expiring" | "valid";
+
+export function todayISO() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+export function addDaysISO(days: number) {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+export function fmtDate(iso: string | null | undefined) {
+  if (!iso) return "—";
+  const [y, m, d] = iso.slice(0, 10).split("-");
+  return `${d}/${m}/${y}`;
+}
+
+export function getTestStatus(expiresOn: string, today: string, in30: string): TestStatus {
+  if (expiresOn < today) return "expired";
+  if (expiresOn <= in30) return "expiring";
+  return "valid";
+}
+
+export const TEST_BADGE: Record<TestStatus, { text: string; badge: string; row: string }> = {
+  expired: {
+    text: "Vencida",
+    badge: "bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300",
+    row: "bg-red-50/60 dark:bg-red-950/30",
+  },
+  expiring: {
+    text: "Por vencer",
+    badge: "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300",
+    row: "bg-amber-50/60 dark:bg-amber-950/30",
+  },
+  valid: {
+    text: "Vigente",
+    badge: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300",
+    row: "",
+  },
+};
+
+export function TestBadge({ status }: { status: TestStatus }) {
+  const s = TEST_BADGE[status];
+  return <span className={"inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold " + s.badge}>{s.text}</span>;
+}
+
+export function Stat({
+  label: l,
+  value,
+  href,
+  tone,
+}: {
+  label: string;
+  value: React.ReactNode;
+  href?: string;
+  tone?: "red" | "amber" | "green";
+}) {
+  const color =
+    tone === "red"
+      ? "text-red-600 dark:text-red-400"
+      : tone === "amber"
+        ? "text-amber-600 dark:text-amber-400"
+        : tone === "green"
+          ? "text-emerald-600 dark:text-emerald-400"
+          : "";
+  const body = (
+    <>
+      <div className="text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">{l}</div>
+      <div className={"mt-1 text-2xl font-bold " + color}>{value}</div>
+    </>
+  );
+  return href ? (
+    <Link href={href} className={card + " block transition hover:border-blue-400 dark:hover:border-blue-500"}>
+      {body}
+    </Link>
+  ) : (
+    <div className={card}>{body}</div>
+  );
+}
+
+export function Notice({ ok, children }: { ok: boolean; children: React.ReactNode }) {
+  return (
+    <div
+      className={
+        "rounded-lg px-3 py-2 text-sm " +
+        (ok
+          ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+          : "bg-red-50 text-red-800 dark:bg-red-950 dark:text-red-300")
+      }
+    >
+      {children}
+    </div>
+  );
+}

@@ -1,12 +1,14 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useState } from "react";
+import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseBrowser";
+import { Notice, card, ghost, input, label, primary, sectionTitle, th, thead } from "../ui";
 
 type ClubRow = { id: string; name: string };
 
 type ProfileLite = {
-  role: string; // "admin" | "club_admin" | ...
+  role: string;
 };
 
 type HorseRow = {
@@ -22,7 +24,7 @@ type PreviewRow = {
   storage_path: string;
   raw_horse_name: string | null;
   chip: string | null;
-  reg_number: string | null; // ✅ ADD THIS
+  reg_number: string | null;
   result: string | null;
   test_type: string | null;
   test_date: string | null;
@@ -35,13 +37,15 @@ type PreviewRow = {
 export default function TestsActions(props: {
   horses: HorseRow[];
   profile: ProfileLite;
-  clubs?: ClubRow[]; // server-provided for admin dropdown
+  clubs?: ClubRow[];
 }) {
   const { horses, profile, clubs = [] } = props;
 
   const isAdmin = profile?.role === "admin";
 
+  const router = useRouter();
   const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const [file, setFile] = useState<File | null>(null);
@@ -69,13 +73,13 @@ function setManual(rowId: string, horseId: string) {
 
   function requireAdminClubSelected() {
     if (isAdmin && !selectedClubId) {
-      throw new Error("Please select a club first.");
+      throw new Error("Seleccione un club primero.");
     }
   }
 
 
  async function uploadPdf(): Promise<string> {
-  if (!file) throw new Error("Please choose a PDF first.");
+  if (!file) throw new Error("Seleccione un PDF primero.");
 
   const token = await getAccessToken();
 
@@ -118,7 +122,6 @@ function setManual(rowId: string, horseId: string) {
     const out = await res.json();
     if (!res.ok) throw new Error(out?.error ?? "Preview failed.");
 
-    // Expecting preview-upload to return batch_id, plus rows/preview
     const bid: string | null =
       (typeof out?.batch_id === "string" && out.batch_id) ||
       (typeof out?.batchId === "string" && out.batchId) ||
@@ -161,6 +164,7 @@ function setManual(rowId: string, horseId: string) {
     try {
       setBusy(true);
       setError(null);
+      setDone(null);
 
       requireAdminClubSelected();
 
@@ -179,14 +183,19 @@ function setManual(rowId: string, horseId: string) {
     try {
       setBusy(true);
       setError(null);
+      setDone(null);
 
       requireAdminClubSelected();
 
-      if (!batchId) throw new Error("Missing batch id. Run Preview first.");
+      if (!batchId) throw new Error("Primero genere la vista previa.");
 
       const out = await commitPreview(batchId);
 
-      alert(`Committed. Parsed: ${out?.parsed ?? "?"}, Matched: ${out?.matched ?? "?"}`);
+      setDone(`Guardado. Leídos: ${out?.parsed ?? "?"} · Asignados: ${out?.matched ?? "?"}`);
+      setBatchId(null);
+      setPreview([]);
+      setManualMatches({});
+      router.refresh();
     } catch (e: any) {
       setError(e?.message ?? "Unknown error");
     } finally {
@@ -196,7 +205,7 @@ function setManual(rowId: string, horseId: string) {
 
 async function applyMissingDateToBatch(dateISO: string) {
   if (!batchId) throw new Error("Missing batch id.");
-  if (!dateISO) throw new Error("Please choose a date first.");
+  if (!dateISO) throw new Error("Seleccione una fecha primero.");
 
   const token = await getAccessToken();
 
@@ -221,188 +230,156 @@ async function applyMissingDateToBatch(dateISO: string) {
   );
 }
 
+  const horseName = new Map(horses.map((h) => [h.id, h.name] as const));
+  const missingDate = preview.filter((r) => !r.test_date).length;
+  const matched = preview.filter((r) => r.horse_id || manualMatches[r.id]).length;
+
   return (
-    <section style={{ marginTop: 12, padding: 12, border: "1px solid rgba(0,0,0,0.12)", borderRadius: 12 }}>
-      <h3 style={{ marginTop: 0 }}>Import SENASICA Tests (PDF)</h3>
+    <section className={card}>
+      <h2 className={sectionTitle}>Importar Coggins SENASICA (PDF)</h2>
+      <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">Sube el PDF del laboratorio, revisa la vista previa y confirma.</p>
 
-      {/* Admin-only club selector */}
-      {isAdmin && (
-        <div style={{ marginBottom: 12 }}>
-          <div style={{ fontSize: 12, opacity: 0.8, marginBottom: 6 }}>Club (admin only)</div>
-          <select
-            value={selectedClubId}
-            onChange={(e) => setSelectedClubId(e.target.value)}
+      <div className="mt-4 flex flex-wrap items-end gap-3">
+        {isAdmin ? (
+          <label className={label}>
+            <span>Club</span>
+            <select value={selectedClubId} onChange={(e) => setSelectedClubId(e.target.value)} disabled={busy} className={input + " w-56"}>
+              <option value="">Seleccione club…</option>
+              {clubs.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+
+        <label className={label}>
+          <span>Archivo PDF</span>
+          <input
+            type="file"
+            accept="application/pdf"
             disabled={busy}
-            style={{ padding: 8, borderRadius: 8, width: "100%" }}
-          >
-            <option value="">Select a club…</option>
-            {clubs.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-          {!clubs.length ? (
-            <div style={{ fontSize: 12, opacity: 0.7, marginTop: 6 }}>
-              No clubs loaded (admin). If this is unexpected, confirm the server page is fetching clubs.
+            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            className="text-sm text-slate-700 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-slate-700 hover:file:bg-slate-200 dark:text-slate-300 dark:file:bg-slate-800 dark:file:text-slate-200"
+          />
+        </label>
+
+        <button type="button" onClick={onUploadAndPreview} disabled={busy || !file || (isAdmin && !selectedClubId)} className={ghost + " py-2"}>
+          {busy && !batchId ? "Procesando…" : "Subir y previsualizar"}
+        </button>
+      </div>
+
+      {error ? (
+        <div className="mt-3">
+          <Notice ok={false}>{error}</Notice>
+        </div>
+      ) : null}
+      {done ? (
+        <div className="mt-3">
+          <Notice ok>{done}</Notice>
+        </div>
+      ) : null}
+
+      {preview.length > 0 ? (
+        <div className="mt-5 border-t border-slate-200 pt-4 dark:border-slate-700">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div className="text-sm">
+              <span className="font-bold">{preview.length}</span> renglones ·{" "}
+              <span className="font-bold text-emerald-600 dark:text-emerald-400">{matched}</span> asignados ·{" "}
+              <span className={"font-bold " + (preview.length - matched ? "text-amber-600 dark:text-amber-400" : "")}>{preview.length - matched}</span> sin asignar
+              {missingDate ? (
+                <>
+                  {" "}
+                  · <span className="font-bold text-red-600 dark:text-red-400">{missingDate}</span> sin fecha
+                </>
+              ) : null}
             </div>
-          ) : null}
-        </div>
-      )}
 
-      {/* File input */}
-      <div style={{ display: "grid", gap: 8 }}>
-        <input
-          type="file"
-          accept="application/pdf"
-          disabled={busy}
-          onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-        />
-
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-       
-<button
-  type="button"
-  onClick={onUploadAndPreview}
-  disabled={busy || !file || (isAdmin && !selectedClubId)}
-  style={{ padding: "8px 12px", borderRadius: 10 }}
->
-  {busy ? "Working…" : "Upload + Preview"}
-</button>
-
-<button
-  type="button"
-  onClick={onCommit}
-  disabled={busy || !batchId || (isAdmin && !selectedClubId)}
-  style={{ padding: "8px 12px", borderRadius: 10 }}
->
-  Commit
-</button>
-
-</div>
-
-        {/* Status */}
-        <div style={{ fontSize: 12, opacity: 0.85 }}>
-          <div>
-            <b>Horses loaded:</b> {horses.length}
+            <div className="flex flex-wrap items-end gap-2">
+              {missingDate ? (
+                <>
+                  <label className={label}>
+                    <span>Fecha para renglones sin fecha</span>
+                    <input type="date" value={batchDate} onChange={(e) => setBatchDate(e.target.value)} disabled={busy} className={input} />
+                  </label>
+                  <button
+                    type="button"
+                    disabled={busy || !batchId || !batchDate}
+                    className={ghost + " py-2"}
+                    onClick={async () => {
+                      try {
+                        setBusy(true);
+                        setError(null);
+                        await applyMissingDateToBatch(batchDate);
+                      } catch (e: any) {
+                        setError(e?.message ?? "Error");
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                  >
+                    Aplicar fecha
+                  </button>
+                </>
+              ) : null}
+              <button type="button" onClick={onCommit} disabled={busy || !batchId || (isAdmin && !selectedClubId)} className={primary}>
+                {busy ? "Guardando…" : "Confirmar y guardar"}
+              </button>
+            </div>
           </div>
-          <div>
-            <b>Storage path:</b> {storagePath ?? "-"}
-          </div>
-          <div>
-            <b>Batch id:</b> {batchId ?? "-"}
-          </div>
-          <div>
-            <b>Preview rows:</b> {preview.length}
-          </div>
-        </div>
 
-        {/* Error */}
-        {error && (
-          <div style={{ padding: 10, border: "1px solid rgba(255,0,0,0.45)", borderRadius: 10 }}>
-            <b>Error:</b> {error}
-          </div>
-        )}
-{/* Batch date tools */}
-{preview.length > 0 && (
-  <div style={{ display: "flex", gap: 10, alignItems: "end", flexWrap: "wrap", marginTop: 10 }}>
-    <div style={{ display: "grid", gap: 6 }}>
-      <div style={{ fontSize: 12, opacity: 0.8 }}>
-        Batch test date (apply to missing rows)
-      </div>
-
-      <input
-        type="date"
-        value={batchDate}
-        onChange={(e) => setBatchDate(e.target.value)}
-        disabled={busy}
-        style={{ padding: 8, borderRadius: 8 }}
-      />
-    </div>
-
-    <button
-      type="button"
-      disabled={busy || !batchId || !batchDate}
-      onClick={async () => {
-        try {
-          setBusy(true);
-          setError(null);
-          await applyMissingDateToBatch(batchDate);
-        } catch (e: any) {
-          setError(e?.message ?? "Unknown error");
-        } finally {
-          setBusy(false);
-        }
-      }}
-      style={{ padding: "8px 12px", borderRadius: 10 }}
-    >
-      Apply date to missing
-    </button>
-
-    <div style={{ fontSize: 12, opacity: 0.75 }}>
-      {preview.filter((r) => !r.test_date).length} row(s) missing date
-    </div>
-  </div>
-)}
-        {/* Preview table (lightweight) */}
-        {preview.length > 0 && (
-          <div style={{ overflowX: "auto" }}>
-            <table cellPadding={8} style={{ borderCollapse: "collapse", width: "100%", marginTop: 6 }}>
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full text-sm">
               <thead>
-  <tr style={{ textAlign: "left", borderBottom: "1px solid #ddd" }}>
-    <th>Horse (raw)</th>
-    <th>Chip</th>
-    <th>Reg #</th>
-    <th>Date</th>
-    <th>Match</th>
-    <th>Horse ID / Manual</th>
-  </tr>
-</thead>
+                <tr className={thead}>
+                  <th className={th}>Caballo (PDF)</th>
+                  <th className={th}>Chip</th>
+                  <th className={th}>Folio</th>
+                  <th className={th}>Fecha</th>
+                  <th className={th}>Caballo asignado</th>
+                </tr>
+              </thead>
               <tbody>
-  {preview.slice(0, 200).map((r) => (
-    <tr key={r.id} style={{ borderBottom: "1px solid #f0f0f0" }}>
-  <td>{r.raw_horse_name ?? ""}</td>
-
-  <td>{r.chip ?? ""}</td>
-
-  <td>{r.reg_number ?? ""}</td>
-
-  <td>{r.test_date ?? ""}</td>
-
-  <td>{r.match_kind ?? (r.horse_id ? "matched" : "unmatched")}</td>
-
-  <td>
-    {r.horse_id ? (
-      r.horse_id
-    ) : (
-      <select
-        value={manualMatches[r.id] ?? ""}
-        onChange={(e) => setManual(r.id, e.target.value)}
-        disabled={busy}
-        style={{ padding: 6, borderRadius: 8, width: "100%" }}
-      >
-        <option value="">— manual match —</option>
-
-        {horses.map((h) => (
-          <option key={h.id} value={h.id}>
-            {h.name}
-            {h.microchip ? ` (${h.microchip})` : ""}
-          </option>
-        ))}
-      </select>
-    )}
-  </td>
-</tr>
-  ))}
-</tbody>
+                {preview.slice(0, 200).map((r) => (
+                  <tr
+                    key={r.id}
+                    className={
+                      "border-b border-slate-100 dark:border-slate-800 " + (r.horse_id || manualMatches[r.id] ? "" : "bg-amber-50/60 dark:bg-amber-950/30")
+                    }
+                  >
+                    <td className="py-2 pr-3 font-semibold">{r.raw_horse_name ?? ""}</td>
+                    <td className="py-2 pr-3 font-mono text-xs">{r.chip ?? ""}</td>
+                    <td className="py-2 pr-3 font-mono text-xs">{r.reg_number ?? ""}</td>
+                    <td className={"py-2 pr-3 whitespace-nowrap " + (r.test_date ? "" : "font-semibold text-red-600 dark:text-red-400")}>{r.test_date ?? "Sin fecha"}</td>
+                    <td className="py-2 pr-3">
+                      {r.horse_id ? (
+                        <span className="inline-flex items-center gap-2">
+                          <span className="font-semibold">{horseName.get(r.horse_id) ?? r.horse_id}</span>
+                          <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">
+                            {r.match_kind ?? "auto"}
+                          </span>
+                        </span>
+                      ) : (
+                        <select value={manualMatches[r.id] ?? ""} onChange={(e) => setManual(r.id, e.target.value)} disabled={busy} className={input + " py-1 text-xs"}>
+                          <option value="">— asignar manualmente —</option>
+                          {horses.map((h) => (
+                            <option key={h.id} value={h.id}>
+                              {h.name}
+                              {h.microchip ? ` (${h.microchip})` : ""}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
             </table>
-
-            {preview.length > 200 ? (
-              <div style={{ fontSize: 12, opacity: 0.7, marginTop: 6 }}>Showing first 200 rows…</div>
-            ) : null}
+            {preview.length > 200 ? <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Mostrando los primeros 200 renglones…</p> : null}
           </div>
-        )}
-      </div>
+        </div>
+      ) : null}
     </section>
   );
 }

@@ -3,46 +3,28 @@ import { requireClubAdmin } from "@/lib/auth/requireClubAdmin";
 import { applyClubScope } from "@/lib/db/applyClubScope";
 import { linkRiderToHorseAction, unlinkRiderFromHorseAction, updateHorseAction } from "../actions";
 import { createHorseTestAction, updateHorseTestAction } from "../tests-actions";
-import { Field, NoClub, PageHeader, StatusBadge, card, danger, ghost, input, muted, page, primary, rowLink, sectionTitle, th, thead } from "../../ui";
-
-type TestStatus = "expired" | "expiring" | "valid";
-
-function todayISO() {
-  return new Date().toISOString().slice(0, 10);
-}
-function addDaysISO(days: number) {
-  const d = new Date();
-  d.setDate(d.getDate() + days);
-  return d.toISOString().slice(0, 10);
-}
-function fmtDate(iso: string | null) {
-  if (!iso) return "—";
-  const [y, m, d] = iso.split("-");
-  return `${d}/${m}/${y}`;
-}
-function getTestStatus(expiresOn: string, today: string, in30: string): TestStatus {
-  if (expiresOn < today) return "expired";
-  if (expiresOn <= in30) return "expiring";
-  return "valid";
-}
-
-const TEST_BADGE: Record<TestStatus, { text: string; badge: string; row: string }> = {
-  expired: {
-    text: "Vencida",
-    badge: "bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300",
-    row: "bg-red-50/60 dark:bg-red-950/30",
-  },
-  expiring: {
-    text: "Por vencer",
-    badge: "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300",
-    row: "bg-amber-50/60 dark:bg-amber-950/30",
-  },
-  valid: {
-    text: "Vigente",
-    badge: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300",
-    row: "",
-  },
-};
+import {
+  Field,
+  NoClub,
+  PageHeader,
+  StatusBadge,
+  TEST_BADGE,
+  addDaysISO,
+  card,
+  danger,
+  fmtDate,
+  getTestStatus,
+  ghost,
+  input,
+  muted,
+  page,
+  primary,
+  rowLink,
+  sectionTitle,
+  th,
+  thead,
+  todayISO,
+} from "../../ui";
 
 type RiderHorseLinkRow = {
   rider_id: string;

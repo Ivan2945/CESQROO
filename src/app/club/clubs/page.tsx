@@ -1,6 +1,7 @@
 import { requireAdmin } from "@/lib/auth/requireAdmin";
 import { supabaseServer } from "@/lib/supabaseServer";
-import AdminClubsForm from "./AdminClubsForm";
+import Link from "next/link";
+import { PageHeader, card, muted, page, rowLink, td, th, thead, tr } from "../ui";
 import AdminQuickCreate from "./AdminQuickCreate";
 import { createClubAction } from "./actions";
 import { createRiderActionState } from "../riders/actions";
@@ -29,7 +30,7 @@ export default async function AdminClubsPage() {
     .order("name", { ascending: true });
 
   if (error) {
-    throw new Error(`Failed to load clubs: ${error.message}`);
+    throw new Error(error.message);
   }
 
   const clubsRaw = data ?? [];
@@ -90,112 +91,61 @@ export default async function AdminClubsPage() {
   );
 
   return (
-    <main style={{ padding: 24 }}>
-      <h1>Admin • Clubs</h1>
+    <div className={page}>
+      <PageHeader title="Clubes" subtitle={`${stats.length} clubes registrados`} />
 
-      <AdminClubsForm />
+      <AdminQuickCreate
+        clubs={clubsRaw}
+        createClubAction={createClubAction}
+        createRiderAction={createRiderActionState}
+        createHorseAction={createHorseActionState}
+        createHorseTestAction={createHorseTestActionState}
+      />
 
-      <section style={{ marginTop: 32 }}>
-        <AdminQuickCreate
-          clubs={clubsRaw}
-          createClubAction={createClubAction}
-          createRiderAction={createRiderActionState}
-          createHorseAction={createHorseActionState}
-          createHorseTestAction={createHorseTestActionState}
-        />
-      </section>
-
-      <section style={{ marginTop: 32 }}>
-        <h2 style={{ marginBottom: 12 }}>Clubs Registrados</h2>
-
-        <div style={{ overflowX: "auto" }}>
-          <table
-            style={{
-              borderCollapse: "collapse",
-              width: "100%",
-              minWidth: 600,
-            }}
-          >
+      <section className={card}>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[480px] text-sm">
             <thead>
-              <tr>
-                <th style={thStyle}>Club</th>
-                <th style={thStyleRight}>Jinetes</th>
-                <th style={thStyleRight}>Caballos</th>
-                <th style={thStyleRight}>Binomios</th>
+              <tr className={thead}>
+                <th className={th}>Club</th>
+                <th className={th + " text-right"}>Jinetes</th>
+                <th className={th + " text-right"}>Caballos</th>
+                <th className={th + " text-right"}>Binomios</th>
               </tr>
             </thead>
-
             <tbody>
               {stats.length === 0 ? (
                 <tr>
-                  <td
-                    colSpan={4}
-                    style={{
-                      padding: 12,
-                      borderBottom: "1px solid #ddd",
-                      opacity: 0.7,
-                    }}
-                  >
-                    No clubs found.
+                  <td colSpan={4} className={td + " " + muted}>
+                    No hay clubes.
                   </td>
                 </tr>
               ) : (
                 stats.map((club) => (
-                  <tr key={club.id}>
-                    <td style={tdStyle}>{club.name}</td>
-                    <td style={tdStyleRight}>{club.riders}</td>
-                    <td style={tdStyleRight}>{club.horses}</td>
-                    <td style={tdStyleRight}>{club.pairs}</td>
+                  <tr key={club.id} className={tr + " hover:bg-slate-50 dark:hover:bg-slate-800/50"}>
+                    <td className={td}>
+                      <Link href={`/club/riders?club=${club.id}`} className={rowLink}>
+                        {club.name}
+                      </Link>
+                    </td>
+                    <td className={td + " text-right tabular-nums"}>{club.riders}</td>
+                    <td className={td + " text-right tabular-nums"}>{club.horses}</td>
+                    <td className={td + " text-right tabular-nums"}>{club.pairs}</td>
                   </tr>
                 ))
               )}
             </tbody>
-
             <tfoot>
-              <tr>
-                <td style={{ ...tfootCellStyle, textAlign: "left" }}>TOTAL</td>
-                <td style={{ ...tfootCellStyle, textAlign: "right" }}>
-                  {totals.riders}
-                </td>
-                <td style={{ ...tfootCellStyle, textAlign: "right" }}>
-                  {totals.horses}
-                </td>
-                <td style={{ ...tfootCellStyle, textAlign: "right" }}>
-                  {totals.pairs}
-                </td>
+              <tr className="border-t-2 border-slate-300 font-bold dark:border-slate-600">
+                <td className={td}>Total</td>
+                <td className={td + " text-right tabular-nums"}>{totals.riders}</td>
+                <td className={td + " text-right tabular-nums"}>{totals.horses}</td>
+                <td className={td + " text-right tabular-nums"}>{totals.pairs}</td>
               </tr>
             </tfoot>
           </table>
         </div>
       </section>
-    </main>
+    </div>
   );
 }
-
-const thStyle: React.CSSProperties = {
-  textAlign: "left",
-  padding: "10px 12px",
-  borderBottom: "2px solid #ccc",
-};
-
-const thStyleRight: React.CSSProperties = {
-  ...thStyle,
-  textAlign: "right",
-};
-
-const tdStyle: React.CSSProperties = {
-  padding: "10px 12px",
-  borderBottom: "1px solid #eee",
-};
-
-const tdStyleRight: React.CSSProperties = {
-  ...tdStyle,
-  textAlign: "right",
-};
-
-const tfootCellStyle: React.CSSProperties = {
-  padding: "12px 12px",
-  borderTop: "2px solid #ccc",
-  fontWeight: 700,
-  background: "#000000",
-};

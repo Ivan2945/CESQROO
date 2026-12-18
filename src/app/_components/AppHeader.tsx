@@ -72,7 +72,7 @@ export default async function AppHeader() {
 
   const clubItems = [
     { href: "/club", label: isAdmin ? "Inicio" : "Club" },
-    ...(isAdmin ? [{ href: "/club/clubs", label: "Clubs" }] : []),
+    ...(isAdmin ? [{ href: "/club/clubs", label: "Clubs" }] : clubId ? [{ href: `/club/clubs/${clubId}`, label: "Mi club" }] : []),
     { href: "/club/riders", label: "Jinetes" },
     { href: "/club/horses", label: "Caballos" },
     { href: "/club/tests", label: "Coggins" },

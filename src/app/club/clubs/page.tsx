@@ -124,7 +124,7 @@ export default async function AdminClubsPage() {
                 stats.map((club) => (
                   <tr key={club.id} className={tr + " hover:bg-slate-50 dark:hover:bg-slate-800/50"}>
                     <td className={td}>
-                      <Link href={`/club/riders?club=${club.id}`} className={rowLink}>
+                      <Link href={`/club/clubs/${club.id}`} className={rowLink}>
                         {club.name}
                       </Link>
                     </td>

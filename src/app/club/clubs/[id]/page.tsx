@@ -1,0 +1,156 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { requireClubAdmin } from "@/lib/auth/requireClubAdmin";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+import ClubForm, { type ClubInfo } from "./ClubForm";
+import {
+  PageHeader,
+  Stat,
+  StatusBadge,
+  TestBadge,
+  addDaysISO,
+  card,
+  cogginsStatus,
+  ghost,
+  latestByHorse,
+  muted,
+  page,
+  rowLink,
+  sectionTitle,
+  todayISO,
+} from "../../ui";
+
+export const dynamic = "force-dynamic";
+
+export default async function ClubDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const { profile, clubId } = await requireClubAdmin();
+  const isAdmin = profile.role === "admin";
+  if (!isAdmin && clubId !== id) notFound();
+
+  const { data: club } = await supabaseAdmin.from("clubs").select("*").eq("id", id).maybeSingle();
+  if (!club) notFound();
+
+  const [ridersRes, horsesRes, testsRes, usersRes] = await Promise.all([
+    supabaseAdmin.from("riders").select("id, first_name, last_name, status").eq("club_id", id).order("last_name", { ascending: true }),
+    supabaseAdmin.from("horses").select("id, name, status").eq("club_id", id).order("name", { ascending: true }),
+    supabaseAdmin.from("horse_tests").select("horse_id, test_date, expires_on, result").eq("club_id", id),
+    supabaseAdmin.from("profiles").select("user_id, name, role").eq("club_id", id),
+  ]);
+
+  const riders = (ridersRes.data ?? []) as { id: string; first_name: string; last_name: string; status: string | null }[];
+  const horses = (horsesRes.data ?? []) as { id: string; name: string; status: string | null }[];
+  const users = (usersRes.data ?? []) as { user_id: string; name: string | null; role: string }[];
+  const latest = latestByHorse((testsRes.data ?? []) as { horse_id: string; test_date: string; expires_on: string; result: string | null }[]);
+
+  const today = todayISO();
+  const in30 = addDaysISO(30);
+  const activeRiders = riders.filter((r) => r.status === "active");
+  const activeHorses = horses.filter((h) => h.status === "active");
+  const cogginsOk = activeHorses.filter((h) => {
+    const s = cogginsStatus(latest.get(h.id), today, in30);
+    return s === "valid" || s === "expiring";
+  }).length;
+  const cogginsBad = activeHorses.length - cogginsOk;
+
+  const contact = [club.representative, club.phone, club.email].filter(Boolean).join(" · ");
+
+  return (
+    <div className={page}>
+      <PageHeader
+        title={
+          <span className="flex flex-wrap items-center gap-3">
+            {club.name}
+            {club.short_name ? <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-700 dark:bg-slate-700 dark:text-slate-200">{club.short_name}</span> : null}
+          </span>
+        }
+        subtitle={contact || [club.city, club.state].filter(Boolean).join(", ") || undefined}
+        back={isAdmin ? { href: "/club/clubs", label: "Clubes" } : undefined}
+        action={
+          <div className="flex flex-wrap gap-2">
+            <Link href={isAdmin ? `/club/riders?club=${id}` : "/club/riders"} className={ghost + " py-2"}>
+              Jinetes
+            </Link>
+            <Link href={isAdmin ? `/club/horses?club=${id}` : "/club/horses"} className={ghost + " py-2"}>
+              Caballos
+            </Link>
+            <Link href={isAdmin ? `/club/tests?club=${id}` : "/club/tests"} className={ghost + " py-2"}>
+              Coggins
+            </Link>
+          </div>
+        }
+      />
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Stat label="Jinetes activos" value={activeRiders.length} />
+        <Stat label="Caballos activos" value={activeHorses.length} />
+        <Stat label="Coggins vigentes" value={cogginsOk} tone="green" href={isAdmin ? `/club/tests?club=${id}&estado=valid` : "/club/tests?estado=valid"} />
+        <Stat label="Coggins pendientes" value={cogginsBad} tone={cogginsBad ? "red" : "green"} href={isAdmin ? `/club/tests?club=${id}` : "/club/tests"} />
+      </div>
+
+      <div className="grid gap-5 lg:grid-cols-5">
+        <div className="lg:col-span-3">
+          <ClubForm club={club as ClubInfo} isAdmin={isAdmin} />
+        </div>
+
+        <div className="space-y-5 lg:col-span-2">
+          <section className={card}>
+            <h2 className={sectionTitle + " mb-3"}>Usuarios del portal</h2>
+            {users.length ? (
+              <ul className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
+                {users.map((u) => (
+                  <li key={u.user_id} className="flex items-center justify-between py-2">
+                    <span className="font-semibold">{u.name ?? "(sin nombre)"}</span>
+                    <span className="text-xs text-slate-500 dark:text-slate-400">{u.role === "club_admin" ? "Admin del club" : u.role}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className={muted}>Sin usuarios asignados.</p>
+            )}
+          </section>
+
+          <section className={card}>
+            <h2 className={sectionTitle + " mb-3"}>
+              Jinetes <span className="text-slate-400 dark:text-slate-500">({riders.length})</span>
+            </h2>
+            {riders.length ? (
+              <ul className="max-h-80 divide-y divide-slate-100 overflow-y-auto text-sm dark:divide-slate-800">
+                {riders.map((r) => (
+                  <li key={r.id} className="flex items-center justify-between gap-2 py-2">
+                    <Link href={`/club/riders/${r.id}`} className={rowLink}>
+                      {r.last_name}, {r.first_name}
+                    </Link>
+                    <StatusBadge status={r.status} />
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className={muted}>Sin jinetes.</p>
+            )}
+          </section>
+
+          <section className={card}>
+            <h2 className={sectionTitle + " mb-3"}>
+              Caballos <span className="text-slate-400 dark:text-slate-500">({horses.length})</span>
+            </h2>
+            {horses.length ? (
+              <ul className="max-h-80 divide-y divide-slate-100 overflow-y-auto text-sm dark:divide-slate-800">
+                {horses.map((h) => (
+                  <li key={h.id} className="flex items-center justify-between gap-2 py-2">
+                    <Link href={`/club/horses/${h.id}`} className={rowLink}>
+                      {h.name}
+                    </Link>
+                    {h.status === "active" ? <TestBadge status={cogginsStatus(latest.get(h.id), today, in30)} /> : <StatusBadge status={h.status} />}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className={muted}>Sin caballos.</p>
+            )}
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}

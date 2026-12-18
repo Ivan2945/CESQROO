@@ -1,5 +1,26 @@
 import Link from "next/link";
-import { NoClub, PageHeader, StatusBadge, card, ghost, input, muted, page, primary, rowLink, td, th, thead, tr } from "../ui";
+import {
+  NoClub,
+  PageHeader,
+  StatusBadge,
+  TestBadge,
+  addDaysISO,
+  card,
+  cogginsStatus,
+  fmtDate,
+  ghost,
+  input,
+  latestByHorse,
+  muted,
+  page,
+  primary,
+  rowLink,
+  td,
+  th,
+  thead,
+  todayISO,
+  tr,
+} from "../ui";
 import { requireClubAdmin } from "@/lib/auth/requireClubAdmin";
 import { applyClubScope } from "@/lib/db/applyClubScope";
 
@@ -65,6 +86,14 @@ export default async function HorsesPage({
 
   const isAdmin = profile.role === "admin";
 
+  const horseIds = (horses ?? []).map((h: any) => h.id);
+  const { data: tests } = horseIds.length
+    ? await supabase.from("horse_tests").select("horse_id, test_date, expires_on, result").in("horse_id", horseIds)
+    : { data: [] as any[] };
+  const latest = latestByHorse((tests ?? []) as any[]);
+  const today = todayISO();
+  const in30 = addDaysISO(30);
+
   return (
     <div className={page}>
       <PageHeader
@@ -114,6 +143,7 @@ export default async function HorsesPage({
                   <th className={th}>Microchip</th>
                   <th className={th}>Sexo</th>
                   <th className={th}>Año</th>
+                  <th className={th}>Coggins</th>
                   <th className={th}>Estatus</th>
                 </tr>
               </thead>
@@ -129,6 +159,12 @@ export default async function HorsesPage({
                     <td className={td + " font-mono text-xs text-slate-600 dark:text-slate-300"}>{h.microchip ?? "—"}</td>
                     <td className={td}>{h.sex ?? "—"}</td>
                     <td className={td}>{h.birth_year ?? "—"}</td>
+                    <td className={td}>
+                      <div className="flex items-center gap-2">
+                        <TestBadge status={cogginsStatus(latest.get(h.id), today, in30)} />
+                        {latest.get(h.id) ? <span className="whitespace-nowrap text-xs text-slate-500 dark:text-slate-400">{fmtDate(latest.get(h.id)!.expires_on)}</span> : null}
+                      </div>
+                    </td>
                     <td className={td}>
                       <StatusBadge status={h.status} />
                     </td>

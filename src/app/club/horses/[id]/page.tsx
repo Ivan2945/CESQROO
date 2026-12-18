@@ -13,7 +13,7 @@ import {
   card,
   danger,
   fmtDate,
-  getTestStatus,
+  cogginsStatus,
   ghost,
   input,
   muted,
@@ -108,7 +108,7 @@ export default async function HorseDetailPage({ params }: { params: Promise<{ id
 
   let testsQuery = supabase
     .from("horse_tests")
-    .select("id, club_id, test_type, reg_number, test_date, expires_on, created_at")
+    .select("id, club_id, test_type, reg_number, test_date, expires_on, result, source_path, created_at")
     .eq("horse_id", horseId)
     .order("expires_on", { ascending: false });
 
@@ -232,7 +232,7 @@ export default async function HorseDetailPage({ params }: { params: Promise<{ id
 
       <section className={card}>
         <div className="mb-3">
-          <h2 className={sectionTitle}>Pruebas médicas</h2>
+          <h2 className={sectionTitle}>Coggins</h2>
           <p className={muted + " mt-1"}>
             La vigencia es de 180 días desde la fecha de la prueba (automático). Se marcan “por vencer” las que vencen antes del {fmtDate(in30)}.
           </p>
@@ -253,7 +253,7 @@ export default async function HorseDetailPage({ params }: { params: Promise<{ id
               </thead>
               <tbody>
                 {tests.map((t: any) => {
-                  const s = TEST_BADGE[getTestStatus(t.expires_on, today, in30)];
+                  const s = TEST_BADGE[cogginsStatus(t, today, in30)];
                   const formId = `test-${t.id}`;
                   return (
                     <tr key={t.id} className={"border-b border-slate-100 dark:border-slate-800 " + s.row}>
@@ -277,7 +277,12 @@ export default async function HorseDetailPage({ params }: { params: Promise<{ id
                       <td className="py-2 pr-3 whitespace-nowrap font-semibold" title="Fecha de prueba + 180 días">
                         {fmtDate(t.expires_on)}
                       </td>
-                      <td className="py-2 text-right">
+                      <td className="py-2 text-right whitespace-nowrap">
+                        {t.source_path ? (
+                          <a href={`/club/tests/pdf/${t.id}`} target="_blank" rel="noreferrer" className={ghost + " mr-2"}>
+                            PDF
+                          </a>
+                        ) : null}
                         <button form={formId} type="submit" className={ghost}>
                           Guardar
                         </button>

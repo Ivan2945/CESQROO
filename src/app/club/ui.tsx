@@ -81,7 +81,7 @@ export function NoClub() {
   );
 }
 
-export type TestStatus = "expired" | "expiring" | "valid";
+export type TestStatus = "positive" | "expired" | "expiring" | "valid" | "none";
 
 export function todayISO() {
   return new Date().toISOString().slice(0, 10);
@@ -99,15 +99,43 @@ export function fmtDate(iso: string | null | undefined) {
   return `${d}/${m}/${y}`;
 }
 
+export function daysBetween(fromISO: string, toISO: string) {
+  return Math.round((Date.parse(toISO) - Date.parse(fromISO)) / 86400000);
+}
+
 export function getTestStatus(expiresOn: string, today: string, in30: string): TestStatus {
   if (expiresOn < today) return "expired";
   if (expiresOn <= in30) return "expiring";
   return "valid";
 }
 
+export function cogginsStatus(
+  t: { expires_on: string; result?: string | null } | null | undefined,
+  today: string,
+  in30: string
+): TestStatus {
+  if (!t) return "none";
+  if ((t.result ?? "").toUpperCase().startsWith("POSITIV")) return "positive";
+  return getTestStatus(t.expires_on, today, in30);
+}
+
+export function latestByHorse<T extends { horse_id: string; expires_on: string; test_date?: string | null }>(tests: T[]) {
+  const out = new Map<string, T>();
+  for (const t of tests) {
+    const prev = out.get(t.horse_id);
+    if (!prev || t.expires_on > prev.expires_on || (t.expires_on === prev.expires_on && (t.test_date ?? "") > (prev.test_date ?? ""))) out.set(t.horse_id, t);
+  }
+  return out;
+}
+
 export const TEST_BADGE: Record<TestStatus, { text: string; badge: string; row: string }> = {
+  positive: {
+    text: "Positivo",
+    badge: "bg-red-600 text-white dark:bg-red-700",
+    row: "bg-red-50 dark:bg-red-950/50",
+  },
   expired: {
-    text: "Vencida",
+    text: "Vencido",
     badge: "bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300",
     row: "bg-red-50/60 dark:bg-red-950/30",
   },
@@ -119,6 +147,11 @@ export const TEST_BADGE: Record<TestStatus, { text: string; badge: string; row: 
   valid: {
     text: "Vigente",
     badge: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300",
+    row: "",
+  },
+  none: {
+    text: "Sin Coggins",
+    badge: "bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200",
     row: "",
   },
 };

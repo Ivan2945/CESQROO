@@ -1,139 +1,258 @@
 import Link from "next/link";
-import TestsActions from "./TestsActions.client";
+import CogginsImport from "./TestsActions.client";
 import { requireClubAdmin } from "@/lib/auth/requireClubAdmin";
 import { applyClubScope } from "@/lib/db/applyClubScope";
 import {
   NoClub,
   PageHeader,
-  Stat,
   TEST_BADGE,
   TestBadge,
   addDaysISO,
   card,
+  cogginsStatus,
+  daysBetween,
   fmtDate,
-  getTestStatus,
+  ghost,
+  input,
+  latestByHorse,
   muted,
   page,
   rowLink,
-  sectionTitle,
   td,
   th,
   thead,
   todayISO,
+  type TestStatus,
 } from "../ui";
 
-export default async function TestsDashboardPage() {
-  const { supabase, clubId, profile } = await requireClubAdmin();
+export const maxDuration = 60;
 
+type SP = { estado?: string; q?: string; club?: string };
+
+const ORDER: TestStatus[] = ["positive", "expired", "none", "expiring", "valid"];
+const FILTERS: { key: TestStatus | ""; label: string }[] = [
+  { key: "", label: "Todos" },
+  { key: "positive", label: "Positivos" },
+  { key: "expired", label: "Vencidos" },
+  { key: "none", label: "Sin Coggins" },
+  { key: "expiring", label: "Por vencer" },
+  { key: "valid", label: "Vigentes" },
+];
+
+export default async function CogginsPage({ searchParams }: { searchParams?: Promise<SP> }) {
+  const { supabase, clubId, profile } = await requireClubAdmin();
   if (!clubId && profile.role !== "admin") return <NoClub />;
+
+  const isAdmin = profile.role === "admin";
+  const sp = (await searchParams) ?? {};
+  const estado = (sp.estado ?? "") as TestStatus | "";
+  const q = (sp.q ?? "").trim().toLowerCase();
+  const clubFilter = isAdmin ? (sp.club ?? "").trim() : "";
 
   const today = todayISO();
   const in30 = addDaysISO(30);
 
-  let query = supabase
-    .from("horse_tests")
-    .select("id, club_id, horse_id, test_type, reg_number, test_date, expires_on, result, horses:horse_id ( id, name, status )")
-    .order("expires_on", { ascending: true });
-
-  query = applyClubScope(query, profile, clubId);
-
-  const { data: tests, error } = await query;
-  if (error) throw new Error(error.message);
-
-  const expired = (tests ?? []).filter((t: any) => t.expires_on < today);
-  const expiringSoon = (tests ?? []).filter((t: any) => t.expires_on >= today && t.expires_on <= in30);
-  const validLater = (tests ?? []).filter((t: any) => t.expires_on > in30);
-
-  let hq = supabase.from("horses").select("id,name,microchip,status").order("name", { ascending: true });
+  let hq = supabase.from("horses").select("id, name, microchip, status, club_id, clubs:club_id ( name )").order("name", { ascending: true });
   hq = applyClubScope(hq, profile, clubId);
+  if (clubFilter) hq = hq.eq("club_id", clubFilter);
 
-  const { data: horses, error: horsesErr } = await hq;
-  if (horsesErr) throw new Error(horsesErr.message);
+  let tq = supabase.from("horse_tests").select("id, horse_id, test_type, reg_number, test_date, expires_on, result, source_path");
+  tq = applyClubScope(tq, profile, clubId);
+  if (clubFilter) tq = tq.eq("club_id", clubFilter);
 
-  const clubs =
-    profile.role === "admin" ? (await supabase.from("clubs").select("id,name").order("name", { ascending: true })).data ?? [] : [];
+  const [hRes, tRes, cRes] = await Promise.all([
+    hq,
+    tq,
+    isAdmin ? supabase.from("clubs").select("id, name").order("name", { ascending: true }) : Promise.resolve({ data: [] as { id: string; name: string }[] }),
+  ]);
+  if (hRes.error) throw new Error(hRes.error.message);
+  if (tRes.error) throw new Error(tRes.error.message);
+
+  const allHorses = (hRes.data ?? []) as any[];
+  const clubs = (cRes.data ?? []) as { id: string; name: string }[];
+  const latest = latestByHorse((tRes.data ?? []) as any[]);
+
+  const rows = allHorses
+    .filter((h) => h.status === "active")
+    .map((h) => {
+      const t = latest.get(h.id) ?? null;
+      return { h, t, status: cogginsStatus(t, today, in30) };
+    });
+
+  const counts = Object.fromEntries(ORDER.map((k) => [k, rows.filter((r) => r.status === k).length])) as Record<TestStatus, number>;
+
+  const visible = rows
+    .filter((r) => !estado || r.status === estado)
+    .filter((r) => !q || String(r.h.name ?? "").toLowerCase().includes(q) || String(r.h.microchip ?? "").includes(q))
+    .sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status) || (a.t?.expires_on ?? "").localeCompare(b.t?.expires_on ?? "") || String(a.h.name).localeCompare(String(b.h.name)));
+
+  const link = (next: Partial<SP>) => {
+    const p = new URLSearchParams();
+    const e = next.estado !== undefined ? next.estado : estado;
+    const c = next.club !== undefined ? next.club : clubFilter;
+    if (e) p.set("estado", e);
+    if (q) p.set("q", q);
+    if (c) p.set("club", c);
+    const s = p.toString();
+    return `/club/tests${s ? `?${s}` : ""}`;
+  };
+
+  const showClub = isAdmin && !clubFilter;
 
   return (
     <div className={page}>
-      <PageHeader title="Coggins" subtitle={`Hoy ${fmtDate(today)} · “Por vencer” = vence antes del ${fmtDate(in30)}`} />
+      <PageHeader title="Coggins" subtitle={`AIE · vigencia de 180 días · “Por vencer” = vence antes del ${fmtDate(in30)}`} />
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Stat label="Vencidos" value={expired.length} tone={expired.length ? "red" : "green"} />
-        <Stat label="Por vencer (30 días)" value={expiringSoon.length} tone={expiringSoon.length ? "amber" : "green"} />
-        <Stat label="Vigentes" value={validLater.length} tone="green" />
+      <div className="grid gap-3 sm:grid-cols-5">
+        {(["expired", "none", "expiring", "valid"] as TestStatus[]).map((k) => (
+          <Link
+            key={k}
+            href={link({ estado: estado === k ? "" : k })}
+            className={
+              card +
+              " block transition hover:border-blue-400 dark:hover:border-blue-500 " +
+              (estado === k ? "ring-2 ring-blue-600 dark:ring-blue-500" : "")
+            }
+          >
+            <div className="text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">{TEST_BADGE[k].text}</div>
+            <div
+              className={
+                "mt-1 text-2xl font-bold " +
+                (k === "expired" && counts[k]
+                  ? "text-red-600 dark:text-red-400"
+                  : k === "expiring" && counts[k]
+                    ? "text-amber-600 dark:text-amber-400"
+                    : k === "valid"
+                      ? "text-emerald-600 dark:text-emerald-400"
+                      : "")
+              }
+            >
+              {counts[k]}
+            </div>
+          </Link>
+        ))}
+        <Link
+          href={link({ estado: estado === "positive" ? "" : "positive" })}
+          className={
+            card +
+            " block transition hover:border-blue-400 dark:hover:border-blue-500 " +
+            (counts.positive ? "border-red-400 dark:border-red-700 " : "") +
+            (estado === "positive" ? "ring-2 ring-blue-600 dark:ring-blue-500" : "")
+          }
+        >
+          <div className="text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">Positivos</div>
+          <div className={"mt-1 text-2xl font-bold " + (counts.positive ? "text-red-600 dark:text-red-400" : "")}>{counts.positive}</div>
+        </Link>
       </div>
 
-      <TestsActions horses={(horses ?? []) as any[]} profile={profile as any} clubs={clubs as any[]} />
+      <CogginsImport
+        isAdmin={isAdmin}
+        clubs={clubs}
+        defaultClubId={clubFilter || clubId || ""}
+        horses={allHorses.map((h) => ({ id: h.id, name: h.name, microchip: h.microchip, status: h.status, club_id: h.club_id }))}
+      />
 
-      <Section title="Vencidos" items={expired} today={today} in30={in30} />
-      <Section title="Por vencer en 30 días" items={expiringSoon} today={today} in30={in30} />
-
-      <details className={card + " group"}>
-        <summary className="cursor-pointer list-none text-lg font-bold">
-          <span className="mr-2 inline-block transition group-open:rotate-90">›</span>
-          Vigentes más de 30 días ({validLater.length})
-        </summary>
-        <div className="mt-3">
-          <Table items={validLater} today={today} in30={in30} />
+      <section className={card}>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap gap-1.5">
+            {FILTERS.map((f) => (
+              <Link
+                key={f.key || "all"}
+                href={link({ estado: f.key })}
+                className={
+                  "rounded-full px-3 py-1 text-xs font-semibold transition " +
+                  (estado === f.key
+                    ? "bg-blue-600 text-white"
+                    : "bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700")
+                }
+              >
+                {f.label}
+                {f.key ? ` · ${counts[f.key]}` : ` · ${rows.length}`}
+              </Link>
+            ))}
+          </div>
+          <form method="get" className="flex flex-wrap gap-2">
+            {estado ? <input type="hidden" name="estado" value={estado} /> : null}
+            {isAdmin ? (
+              <select name="club" defaultValue={clubFilter} className={input + " w-48"}>
+                <option value="">Todos los clubes</option>
+                {clubs.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            ) : null}
+            <input name="q" defaultValue={sp.q ?? ""} placeholder="Buscar caballo o chip…" className={input + " w-52"} />
+            <button type="submit" className={ghost + " py-2"}>
+              Buscar
+            </button>
+          </form>
         </div>
-      </details>
-    </div>
-  );
-}
 
-function Section({ title, items, today, in30 }: { title: string; items: any[]; today: string; in30: string }) {
-  return (
-    <section className={card}>
-      <h2 className={sectionTitle + " mb-3"}>
-        {title} <span className="text-slate-400 dark:text-slate-500">({items.length})</span>
-      </h2>
-      <Table items={items} today={today} in30={in30} />
-    </section>
-  );
-}
-
-function Table({ items, today, in30 }: { items: any[]; today: string; in30: string }) {
-  if (!items.length) return <p className={muted}>Sin registros.</p>;
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className={thead}>
-            <th className={th}>Estado</th>
-            <th className={th}>Caballo</th>
-            <th className={th}>Tipo</th>
-            <th className={th}>Fecha</th>
-            <th className={th}>Vence</th>
-            <th className={th}>Folio</th>
-            <th className={th}>Resultado</th>
-          </tr>
-        </thead>
-        <tbody>
-          {items.map((t) => {
-            const status = getTestStatus(t.expires_on, today, in30);
-            return (
-              <tr key={t.id} className={"border-b border-slate-100 dark:border-slate-800 " + TEST_BADGE[status].row}>
-                <td className={td}>
-                  <TestBadge status={status} />
-                </td>
-                <td className={td}>
-                  <Link href={`/club/horses/${t.horse_id}`} className={rowLink}>
-                    {t.horses?.name ?? t.horse_id}
-                  </Link>
-                  {t.horses?.status && t.horses.status !== "active" ? (
-                    <span className="ml-2 text-xs text-slate-500 dark:text-slate-400">({t.horses.status === "inactive" ? "inactivo" : t.horses.status})</span>
-                  ) : null}
-                </td>
-                <td className={td + " text-slate-600 dark:text-slate-300"}>{t.test_type}</td>
-                <td className={td + " whitespace-nowrap"}>{fmtDate(t.test_date)}</td>
-                <td className={td + " whitespace-nowrap font-semibold"}>{fmtDate(t.expires_on)}</td>
-                <td className={td + " font-mono text-xs"}>{t.reg_number ?? "—"}</td>
-                <td className={td}>{t.result ?? "—"}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+        {visible.length ? (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className={thead}>
+                  <th className={th}>Estado</th>
+                  <th className={th}>Caballo</th>
+                  {showClub ? <th className={th}>Club</th> : null}
+                  <th className={th}>Fecha</th>
+                  <th className={th}>Vence</th>
+                  <th className={th}>Folio</th>
+                  <th className={th}></th>
+                </tr>
+              </thead>
+              <tbody>
+                {visible.map(({ h, t, status }) => {
+                  const left = t ? daysBetween(today, t.expires_on) : null;
+                  return (
+                    <tr key={h.id} className={"border-b border-slate-100 dark:border-slate-800 " + TEST_BADGE[status].row}>
+                      <td className={td}>
+                        <TestBadge status={status} />
+                      </td>
+                      <td className={td}>
+                        <Link href={`/club/horses/${h.id}`} className={rowLink}>
+                          {h.name}
+                        </Link>
+                        {h.microchip ? <div className="font-mono text-xs text-slate-500 dark:text-slate-400">{h.microchip}</div> : null}
+                      </td>
+                      {showClub ? <td className={td}>{h.clubs?.name ?? "—"}</td> : null}
+                      <td className={td + " whitespace-nowrap"}>{fmtDate(t?.test_date)}</td>
+                      <td className={td + " whitespace-nowrap"}>
+                        {t ? (
+                          <>
+                            <span className="font-semibold">{fmtDate(t.expires_on)}</span>
+                            {status !== "positive" && left != null ? (
+                              <div className="text-xs text-slate-500 dark:text-slate-400">
+                                {left >= 0 ? `faltan ${left} días` : `hace ${-left} días`}
+                              </div>
+                            ) : null}
+                          </>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                      <td className={td + " font-mono text-xs"}>{t?.reg_number ?? "—"}</td>
+                      <td className={td + " text-right"}>
+                        {t?.source_path ? (
+                          <a href={`/club/tests/pdf/${t.id}`} target="_blank" rel="noreferrer" className={ghost}>
+                            PDF
+                          </a>
+                        ) : null}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className={muted}>Sin caballos en este filtro.</p>
+        )}
+        <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">Solo se muestran caballos activos. Se toma el Coggins más reciente de cada caballo.</p>
+      </section>
     </div>
   );
 }

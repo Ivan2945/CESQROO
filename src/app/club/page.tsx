@@ -10,7 +10,7 @@ import {
   addDaysISO,
   card,
   fmtDate,
-  getTestStatus,
+  cogginsStatus,
   ghost,
   muted,
   page,
@@ -41,7 +41,7 @@ export default async function ClubHome() {
 
   let testsQuery = supabase
     .from("horse_tests")
-    .select("id, horse_id, test_type, test_date, expires_on, horses:horse_id ( id, name, status ), clubs:club_id ( id, name )")
+    .select("id, horse_id, test_type, test_date, expires_on, result, horses:horse_id ( id, name, status ), clubs:club_id ( id, name )")
     .order("expires_on", { ascending: true });
   testsQuery = applyClubScope(testsQuery, profile, clubId);
 
@@ -64,10 +64,10 @@ export default async function ClubHome() {
   }
   const latest = [...latestByHorse.values()];
   const attention = latest
-    .map((t) => ({ ...t, status: getTestStatus(t.expires_on, today, in30) }))
+    .map((t) => ({ ...t, status: cogginsStatus(t, today, in30) }))
     .filter((t) => t.status !== "valid")
     .sort((a, b) => a.expires_on.localeCompare(b.expires_on));
-  const expired = attention.filter((t) => t.status === "expired").length;
+  const expired = attention.filter((t) => t.status === "expired" || t.status === "positive").length;
   const expiring = attention.length - expired;
 
   const greeting = profile.name ? `Hola, ${String(profile.name).split(" ")[0]}` : "Inicio";

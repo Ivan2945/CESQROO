@@ -1,12 +1,10 @@
 import Link from "next/link";
+import { NoClub, PageHeader, StatusBadge, card, ghost, input, muted, page, primary, rowLink, td, th, thead, tr } from "../ui";
 import { requireClubAdmin } from "@/lib/auth/requireClubAdmin";
 import { applyClubScope } from "@/lib/db/applyClubScope";
 
 type SearchParams = {
-  q?: string;      // name search
-  status?: string; // status filter
-  club?: string;   // club_id (admin only)
-};
+  q?: string;  status?: string;  club?: string;};
 
 export default async function RidersPage({
   searchParams,
@@ -15,28 +13,14 @@ export default async function RidersPage({
 }) {
   const { supabase, clubId, profile } = await requireClubAdmin();
 
-  // Non-admins must have a club assigned
-  if (!clubId && profile.role !== "admin") {
-    return (
-      <>
-        <h2>Riders</h2>
-        <p>
-          You don’t have a club assigned. Ask an admin to assign your profile a
-          club_id.
-        </p>
-        <Link href="/club/clubs">Ir a Clubs</Link>
-      </>
-    );
-  }
+  if (!clubId && profile.role !== "admin") return <NoClub />;
 
-  // Unwrap searchParams Promise
   const sp = (await searchParams) ?? {};
 
   const q = (sp.q ?? "").trim();
   const status = (sp.status ?? "").trim();
   const club = (sp.club ?? "").trim();
 
-  // Admin-only club dropdown
   const clubs =
     profile.role === "admin"
       ? (
@@ -47,7 +31,6 @@ export default async function RidersPage({
         ).data ?? []
       : [];
 
-  // Base query with join to clubs
   let query = supabase
     .from("riders")
     .select(
@@ -69,7 +52,6 @@ export default async function RidersPage({
 
   query = applyClubScope(query, profile, clubId);
 
-  // Filters
   if (q) {
     query = query.or(
       `first_name.ilike.%${q}%,last_name.ilike.%${q}%`
@@ -82,48 +64,30 @@ export default async function RidersPage({
   const { data: riders, error } = await query;
   if (error) throw new Error(error.message);
 
+  const isAdmin = profile.role === "admin";
+
   return (
-    <>
-      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-        <h2 style={{ margin: 0 }}>Riders</h2>
-        <Link href="/club/riders/new">+ New Rider</Link>
-      </div>
+    <div className={page}>
+      <PageHeader
+        title="Jinetes"
+        subtitle={`${riders?.length ?? 0} ${riders?.length === 1 ? "jinete" : "jinetes"}`}
+        action={
+          <Link href="/club/riders/new" className={primary}>
+            + Nuevo jinete
+          </Link>
+        }
+      />
 
-      {/* Filters */}
-      <form
-        method="get"
-        style={{
-          display: "flex",
-          gap: 8,
-          marginTop: 12,
-          flexWrap: "wrap",
-          alignItems: "center",
-        }}
-      >
-        <input
-          name="q"
-          placeholder="Search name…"
-          defaultValue={q}
-          style={{ padding: 6 }}
-        />
-
-        <select
-          name="status"
-          defaultValue={status}
-          style={{ padding: 6 }}
-        >
-          <option value="">All statuses</option>
-          <option value="active">active</option>
-          <option value="inactive">inactive</option>
+      <form method="get" className="flex flex-wrap items-end gap-3">
+        <input name="q" placeholder="Buscar nombre…" defaultValue={q} className={input + " w-56"} />
+        <select name="status" defaultValue={status} className={input + " w-40"}>
+          <option value="">Todos los estatus</option>
+          <option value="active">Activo</option>
+          <option value="inactive">Inactivo</option>
         </select>
-
-        {profile.role === "admin" ? (
-          <select
-            name="club"
-            defaultValue={club}
-            style={{ padding: 6, minWidth: 220 }}
-          >
-            <option value="">All clubs</option>
+        {isAdmin ? (
+          <select name="club" defaultValue={club} className={input + " w-56"}>
+            <option value="">Todos los clubes</option>
             {clubs.map((c: any) => (
               <option key={c.id} value={c.id}>
                 {c.name}
@@ -131,51 +95,48 @@ export default async function RidersPage({
             ))}
           </select>
         ) : null}
-
-        <button type="submit" style={{ padding: "6px 10px" }}>
-          Filter
+        <button type="submit" className={ghost + " py-2"}>
+          Filtrar
         </button>
-
-        <Link href="/club/riders" style={{ padding: "6px 10px" }}>
-          Reset
+        <Link href="/club/riders" className={ghost + " py-2"}>
+          Limpiar
         </Link>
       </form>
 
-      <div style={{ marginTop: 12 }}>
+      <section className={card}>
         {riders?.length ? (
-          <table
-            cellPadding={8}
-            style={{ borderCollapse: "collapse", width: "100%" }}
-          >
-            <thead>
-              <tr style={{ textAlign: "left", borderBottom: "1px solid #ddd" }}>
-                <th>Name</th>
-                <th>Club</th>
-                <th>Email</th>
-                <th>Status</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {riders.map((r: any) => (
-                <tr key={r.id} style={{ borderBottom: "1px solid #f0f0f0" }}>
-                  <td>
-                    {r.first_name} {r.last_name}
-                  </td>
-                  <td>{r.clubs?.name ?? "-"}</td>
-                  <td>{r.email ?? "-"}</td>
-                  <td>{r.status ?? "-"}</td>
-                  <td>
-                    <Link href={`/club/riders/${r.id}`}>Open</Link>
-                  </td>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className={thead}>
+                  <th className={th}>Nombre</th>
+                  {isAdmin ? <th className={th}>Club</th> : null}
+                  <th className={th}>Correo</th>
+                  <th className={th}>Estatus</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {riders.map((r: any) => (
+                  <tr key={r.id} className={tr + " hover:bg-slate-50 dark:hover:bg-slate-800/50"}>
+                    <td className={td}>
+                      <Link href={`/club/riders/${r.id}`} className={rowLink}>
+                        {r.last_name}, {r.first_name}
+                      </Link>
+                    </td>
+                    {isAdmin ? <td className={td}>{r.clubs?.name ?? "—"}</td> : null}
+                    <td className={td + " text-slate-600 dark:text-slate-300"}>{r.email ?? "—"}</td>
+                    <td className={td}>
+                      <StatusBadge status={r.status} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         ) : (
-          <p style={{ marginTop: 12 }}>No riders yet.</p>
+          <p className={muted}>No hay jinetes.</p>
         )}
-      </div>
-    </>
+      </section>
+    </div>
   );
 }

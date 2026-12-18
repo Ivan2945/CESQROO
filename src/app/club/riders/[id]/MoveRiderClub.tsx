@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { moveRiderClubAction } from "../actions";
+import { ghost, input, label, primary } from "../../ui";
 
 type Club = { id: string; name: string };
 
@@ -56,17 +57,18 @@ export default function MoveRiderClub({
     });
   }
 
-  const box: React.CSSProperties = { display: "grid", gap: 10, maxWidth: 520 };
+  const tone =
+    msg?.type === "err"
+      ? "bg-red-50 text-red-800 dark:bg-red-950 dark:text-red-300"
+      : msg?.type === "ok"
+        ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+        : "bg-blue-50 text-blue-800 dark:bg-blue-950 dark:text-blue-300";
 
   return (
-    <div style={box}>
-      <label>
-        Club destino
-        <select
-          value={target}
-          onChange={(e) => setTarget(e.target.value)}
-          style={{ display: "block", width: "100%", padding: 8 }}
-        >
+    <div className="grid max-w-xl gap-4">
+      <label className={label}>
+        <span>Club destino</span>
+        <select value={target} onChange={(e) => setTarget(e.target.value)} className={input}>
           <option value="">Seleccione…</option>
           {options.map((c) => (
             <option key={c.id} value={c.id}>
@@ -76,38 +78,21 @@ export default function MoveRiderClub({
         </select>
       </label>
 
-      <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        <input type="checkbox" checked={moveHorses} onChange={(e) => setMoveHorses(e.target.checked)} />
+      <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
+        <input type="checkbox" className="accent-blue-600" checked={moveHorses} onChange={(e) => setMoveHorses(e.target.checked)} />
         Traer también sus caballos (los compartidos con otro jinete se omiten)
       </label>
 
-      <div style={{ display: "flex", gap: 8 }}>
-        <button type="button" onClick={() => run(true)} disabled={pending} style={{ padding: 10 }}>
+      <div className="flex gap-2">
+        <button type="button" onClick={() => run(true)} disabled={pending} className={ghost + " py-2"}>
           Previsualizar
         </button>
-        <button
-          type="button"
-          onClick={() => run(false)}
-          disabled={pending}
-          style={{ padding: 10, fontWeight: 700, background: "#1d4ed8", color: "#fff", border: "none", borderRadius: 8 }}
-        >
+        <button type="button" onClick={() => run(false)} disabled={pending} className={primary}>
           {pending ? "Procesando…" : "Cambiar de club"}
         </button>
       </div>
 
-      {msg && (
-        <div
-          style={{
-            padding: "8px 12px",
-            borderRadius: 8,
-            fontSize: 14,
-            background: msg.type === "err" ? "#fef2f2" : msg.type === "ok" ? "#ecfdf5" : "#eff6ff",
-            color: msg.type === "err" ? "#991b1b" : msg.type === "ok" ? "#065f46" : "#1e40af",
-          }}
-        >
-          {msg.text}
-        </div>
-      )}
+      {msg ? <div className={"rounded-lg px-3 py-2 text-sm " + tone}>{msg.text}</div> : null}
     </div>
   );
 }

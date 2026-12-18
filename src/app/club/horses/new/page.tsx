@@ -1,86 +1,61 @@
-import Link from "next/link";
 import { requireClubAdmin } from "@/lib/auth/requireClubAdmin";
 import { createHorseAction } from "../actions";
+import { Field, PageHeader, card, input, page, primary } from "../../ui";
 
 export default async function NewHorsePage() {
   const { supabase, profile, clubId } = await requireClubAdmin();
 
-  // Admin: must select a club for creation
   const clubs =
     profile.role === "admin"
-      ? (
-          await supabase
-            .from("clubs")
-            .select("id, name")
-            .order("name", { ascending: true })
-        ).data ?? []
+      ? (await supabase.from("clubs").select("id, name").order("name", { ascending: true })).data ?? []
       : [];
 
   return (
-    <>
-      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-        <h2 style={{ margin: 0 }}>New Horse</h2>
-        <Link href="/club/horses">Back</Link>
-      </div>
+    <div className={page}>
+      <PageHeader title="Nuevo caballo" subtitle="Registra un caballo en el club." back={{ href: "/club/horses", label: "Caballos" }} />
 
-      <form
-        action={createHorseAction}
-        style={{ marginTop: 12, display: "grid", gap: 10, maxWidth: 520 }}
-      >
-        {profile.role === "admin" ? (
-          <label>
-            Club
-            <select
-              name="club_id"
-              required
-              defaultValue=""
-              style={{ display: "block", width: "100%", padding: 8 }}
-            >
-              <option value="" disabled>
-                Select club…
-              </option>
-              {clubs.map((c: any) => (
-                <option key={c.id} value={c.id}>
-                  {c.name ?? c.id}
+      <form action={createHorseAction} className={card + " max-w-2xl"}>
+        <div className="grid gap-4 sm:grid-cols-2">
+          {profile.role === "admin" ? (
+            <Field label="Club" className="sm:col-span-2">
+              <select name="club_id" required defaultValue="" className={input}>
+                <option value="" disabled>
+                  Seleccione club…
                 </option>
-              ))}
-            </select>
-          </label>
-        ) : (
-          // club_admin: club comes from profile.club_id
-          <input type="hidden" name="club_id" value={clubId ?? ""} />
-        )}
+                {clubs.map((c: any) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name ?? c.id}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          ) : (
+            <input type="hidden" name="club_id" value={clubId ?? ""} />
+          )}
 
-        <label>
-          Name
-          <input name="name" required style={{ display: "block", width: "100%", padding: 8 }} />
-        </label>
+          <Field label="Nombre" className="sm:col-span-2">
+            <input name="name" required className={input} />
+          </Field>
+          <Field label="Sexo">
+            <input name="sex" placeholder="Yegua / Caballo / Castrado" className={input} />
+          </Field>
+          <Field label="Año de nacimiento">
+            <input name="birth_year" type="number" min={1980} max={2100} className={input} />
+          </Field>
+          <Field label="Microchip" className="sm:col-span-2">
+            <input name="microchip" className={input} />
+          </Field>
+          <Field label="Notas" className="sm:col-span-2">
+            <textarea name="notes" rows={3} className={input} />
+          </Field>
+        </div>
 
-        <label>
-          Sex
-          <input name="sex" placeholder="M/F/Gelding/etc" style={{ display: "block", width: "100%", padding: 8 }} />
-        </label>
-
-        <label>
-          Birth year
-          <input name="birth_year" type="number" style={{ display: "block", width: "100%", padding: 8 }} />
-        </label>
-
-        <label>
-          Microchip
-          <input name="microchip" style={{ display: "block", width: "100%", padding: 8 }} />
-        </label>
-
-        <label>
-          Notes
-          <textarea name="notes" rows={4} style={{ display: "block", width: "100%", padding: 8 }} />
-        </label>
-
-        <button type="submit" style={{ padding: 10, marginTop: 4 }}>
-          Create Horse
-        </button>
+        <div className="mt-5 flex justify-end">
+          <button type="submit" className={primary}>
+            Crear caballo
+          </button>
+        </div>
       </form>
-    </>
+    </div>
   );
 }
-

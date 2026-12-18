@@ -1,14 +1,9 @@
-// cesqroo-portal/src/app/club/riders/[id]/page.tsx
 import Link from "next/link";
 import { requireClubAdmin } from "@/lib/auth/requireClubAdmin";
 import { applyClubScope } from "@/lib/db/applyClubScope";
-import {
-  linkHorseToRiderAction,
-  unlinkHorseFromRiderAction,
-  updateRiderAction,
-} from "../actions";
+import { linkHorseToRiderAction, unlinkHorseFromRiderAction, updateRiderAction } from "../actions";
 import MoveRiderClub from "./MoveRiderClub";
-
+import { Field, NoClub, PageHeader, StatusBadge, card, danger, ghost, input, muted, page, primary, rowLink, sectionTitle } from "../../ui";
 
 type RiderHorseLinkRow = {
   horse_id: string;
@@ -19,43 +14,24 @@ type RiderHorseLinkRow = {
 type HorseRow = {
   id: string;
   name: string | null;
-  status: string | null; // or "active" | "inactive" if you want
+  status: string | null;
 };
 
-
-
-export default async function RiderDetailPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+export default async function RiderDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id: riderId } = await params;
 
   const { supabase, clubId, profile } = await requireClubAdmin();
 
-  // Non-admins must have a club assigned
-  if (!clubId && profile.role !== "admin") {
-    return (
-      <>
-        <p>
-          You don’t have a club assigned. Ask an admin to assign your profile a
-          club_id.
-        </p>
-        <Link href="/club/clubs">Ir a Clubs</Link>
-      </>
-    );
-  }
+  if (!clubId && profile.role !== "admin") return <NoClub />;
 
   if (!riderId || riderId === "undefined") {
     return (
-      <>
-        <p>Invalid rider id.</p>
-        <Link href="/club/riders">Back</Link>
-      </>
+      <div className={page}>
+        <PageHeader title="Jinete no válido" back={{ href: "/club/riders", label: "Jinetes" }} />
+      </div>
     );
   }
 
-  // Rider (scoped)
   let riderQuery = supabase
     .from("riders")
     .select("id, club_id, first_name, last_name, email, phone, rider_number, status")
@@ -67,17 +43,13 @@ export default async function RiderDetailPage({
   const { data: rider, error: riderErr } = await riderQuery;
   if (riderErr) throw new Error(riderErr.message);
 
-  // Clubs list for the "Cambiar de club" control (admin only).
-  const clubs =
-    profile.role === "admin"
-      ? ((await supabase.from("clubs").select("id, name").order("name", { ascending: true })).data ?? [])
-      : [];
+  const isAdmin = profile.role === "admin";
 
-  // Links (scoped)
-  let linksQuery = supabase
-    .from("rider_horses")
-    .select("horse_id, relationship, created_at")
-    .eq("rider_id", riderId);
+  const clubs = isAdmin
+    ? ((await supabase.from("clubs").select("id, name").order("name", { ascending: true })).data ?? [])
+    : [];
+
+  let linksQuery = supabase.from("rider_horses").select("horse_id, relationship, created_at").eq("rider_id", riderId);
 
   linksQuery = applyClubScope(linksQuery, profile, clubId);
 
@@ -85,10 +57,8 @@ export default async function RiderDetailPage({
   if (linksErr) throw new Error(linksErr.message);
 
   const typedLinks = (links ?? []) as RiderHorseLinkRow[];
-const horseIds = typedLinks.map((l) => l.horse_id);
+  const horseIds = typedLinks.map((l) => l.horse_id);
 
-
-  // Linked horses (scoped)
   let linkedHorsesQuery = supabase
     .from("horses")
     .select("id, name, status")
@@ -98,23 +68,14 @@ const horseIds = typedLinks.map((l) => l.horse_id);
   linkedHorsesQuery = applyClubScope(linkedHorsesQuery, profile, clubId);
 
   const { data: linkedHorsesRaw, error: horsesErr } = horseIds.length
-  ? await linkedHorsesQuery
-  : ({ data: [], error: null } as { data: HorseRow[]; error: null });
+    ? await linkedHorsesQuery
+    : ({ data: [], error: null } as { data: HorseRow[]; error: null });
 
-if (horsesErr) throw new Error(horsesErr.message);
+  if (horsesErr) throw new Error(horsesErr.message);
 
-const linkedHorses = (linkedHorsesRaw ?? []) as HorseRow[];
+  const linkedById = new Map<string, HorseRow>(((linkedHorsesRaw ?? []) as HorseRow[]).map((h) => [h.id, h] as const));
 
-const linkedById = new Map<string, HorseRow>(
-  linkedHorses.map((h) => [h.id, h] as const)
-);
-
-
-  // Horses available to link (scoped)
-  let allHorsesQuery = supabase
-    .from("horses")
-    .select("id, name, status")
-    .order("name", { ascending: true });
+  let allHorsesQuery = supabase.from("horses").select("id, name, status").order("name", { ascending: true });
 
   allHorsesQuery = applyClubScope(allHorsesQuery, profile, clubId);
 
@@ -122,178 +83,122 @@ const linkedById = new Map<string, HorseRow>(
   if (allHErr) throw new Error(allHErr.message);
 
   const linkedSet = new Set(horseIds);
- const available = ((allHorses ?? []) as HorseRow[]).filter(
-  (h) => !linkedSet.has(h.id) && h.status === "active"
-);
+  const available = ((allHorses ?? []) as HorseRow[]).filter((h) => !linkedSet.has(h.id) && h.status === "active");
 
+  const clubName = isAdmin ? (clubs as { id: string; name: string }[]).find((c) => c.id === rider.club_id)?.name : null;
 
   return (
-    <>
-      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-        <h2 style={{ margin: 0 }}>
-          Rider: {rider.last_name}, {rider.first_name}
-        </h2>
-        <Link href="/club/riders">Back</Link>
+    <div className={page}>
+      <PageHeader
+        title={
+          <span className="flex flex-wrap items-center gap-3">
+            {rider.first_name} {rider.last_name}
+            <StatusBadge status={rider.status} />
+          </span>
+        }
+        subtitle={[rider.rider_number ? `Jinete #${rider.rider_number}` : null, clubName].filter(Boolean).join(" · ") || undefined}
+        back={{ href: "/club/riders", label: "Jinetes" }}
+      />
+
+      <div className="grid gap-5 lg:grid-cols-5">
+        <form action={updateRiderAction.bind(null, riderId)} className={card + " lg:col-span-3"}>
+          {isAdmin ? <input type="hidden" name="club_id" value={rider.club_id} /> : null}
+          <h2 className={sectionTitle + " mb-4"}>Datos del jinete</h2>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Nombre(s)">
+              <input defaultValue={rider.first_name} name="first_name" required className={input} />
+            </Field>
+            <Field label="Apellidos">
+              <input defaultValue={rider.last_name} name="last_name" required className={input} />
+            </Field>
+            <Field label="Número de jinete">
+              <input defaultValue={rider.rider_number ?? ""} name="rider_number" className={input} />
+            </Field>
+            <Field label="Estatus">
+              <select defaultValue={rider.status} name="status" className={input}>
+                <option value="active">Activo</option>
+                <option value="inactive">Inactivo</option>
+              </select>
+            </Field>
+            <Field label="Correo">
+              <input defaultValue={rider.email ?? ""} name="email" type="email" className={input} />
+            </Field>
+            <Field label="Teléfono">
+              <input defaultValue={rider.phone ?? ""} name="phone" type="tel" className={input} />
+            </Field>
+          </div>
+          <div className="mt-5 flex justify-end">
+            <button type="submit" className={primary}>
+              Guardar cambios
+            </button>
+          </div>
+        </form>
+
+        <section className={card + " lg:col-span-2"}>
+          <h2 className={sectionTitle + " mb-3"}>Caballos</h2>
+          {typedLinks.length ? (
+            <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+              {typedLinks.map((l) => {
+                const h = linkedById.get(l.horse_id);
+                return (
+                  <li key={l.horse_id} className="flex items-center justify-between gap-3 py-2.5">
+                    <div className="min-w-0">
+                      {h ? (
+                        <Link href={`/club/horses/${h.id}`} className={rowLink}>
+                          {h.name ?? "(sin nombre)"}
+                        </Link>
+                      ) : (
+                        <span className="font-mono text-xs">{l.horse_id}</span>
+                      )}
+                      <div className="mt-0.5 flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                        {h ? <StatusBadge status={h.status} /> : null}
+                        {l.relationship ? <span>{l.relationship}</span> : null}
+                      </div>
+                    </div>
+                    <form action={unlinkHorseFromRiderAction.bind(null, riderId, l.horse_id)}>
+                      {isAdmin ? <input type="hidden" name="club_id" value={rider.club_id} /> : null}
+                      <button type="submit" className={danger}>
+                        Desvincular
+                      </button>
+                    </form>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className={muted}>Sin caballos vinculados.</p>
+          )}
+
+          <form
+            action={linkHorseToRiderAction.bind(null, riderId)}
+            className="mt-4 grid gap-2 border-t border-slate-200 pt-4 dark:border-slate-700"
+          >
+            {isAdmin ? <input type="hidden" name="club_id" value={rider.club_id} /> : null}
+            <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">Vincular caballo</span>
+            <select name="horse_id" required className={input}>
+              <option value="">Seleccione caballo…</option>
+              {available.map((h) => (
+                <option key={h.id} value={h.id}>
+                  {h.name}
+                </option>
+              ))}
+            </select>
+            <div className="flex gap-2">
+              <input name="relationship" placeholder="Relación (opcional)" className={input} />
+              <button type="submit" className={ghost + " shrink-0 py-2"}>
+                Vincular
+              </button>
+            </div>
+          </form>
+        </section>
       </div>
 
-      <form
-        action={updateRiderAction.bind(null, riderId)}
-        style={{ marginTop: 12, display: "grid", gap: 10, maxWidth: 520 }}
-      >
-        {/* For admin-safe server actions: pass rider.club_id */}
-        {profile.role === "admin" ? (
-          <input type="hidden" name="club_id" value={rider.club_id} />
-        ) : null}
-
-        <label>
-          First name
-          <input
-            defaultValue={rider.first_name}
-            name="first_name"
-            required
-            style={{ display: "block", width: "100%", padding: 8 }}
-          />
-        </label>
-
-        <label>
-          Last name
-          <input
-            defaultValue={rider.last_name}
-            name="last_name"
-            required
-            style={{ display: "block", width: "100%", padding: 8 }}
-          />
-        </label>
-
-        <label>
-          Rider number
-          <input
-            defaultValue={rider.rider_number ?? ""}
-            name="rider_number"
-            style={{ display: "block", width: "100%", padding: 8 }}
-          />
-        </label>
-
-        <label>
-          Email
-          <input
-            defaultValue={rider.email ?? ""}
-            name="email"
-            type="email"
-            style={{ display: "block", width: "100%", padding: 8 }}
-          />
-        </label>
-
-        <label>
-          Phone
-          <input
-            defaultValue={rider.phone ?? ""}
-            name="phone"
-            style={{ display: "block", width: "100%", padding: 8 }}
-          />
-        </label>
-
-        <label>
-          Status
-          <select
-            defaultValue={rider.status}
-            name="status"
-            style={{ display: "block", width: "100%", padding: 8 }}
-          >
-            <option value="active">active</option>
-            <option value="inactive">inactive</option>
-          </select>
-        </label>
-
-        <button type="submit" style={{ padding: 10 }}>
-          Save
-        </button>
-      </form>
-
-      {profile.role === "admin" ? (
-        <>
-          <hr style={{ margin: "18px 0" }} />
-          <h3 style={{ marginTop: 0 }}>Cambiar de club</h3>
+      {isAdmin ? (
+        <section className={card}>
+          <h2 className={sectionTitle + " mb-3"}>Cambiar de club</h2>
           <MoveRiderClub riderId={riderId} currentClubId={rider.club_id} clubs={clubs} />
-        </>
+        </section>
       ) : null}
-
-      <hr style={{ margin: "18px 0" }} />
-
-      <h3 style={{ marginTop: 0 }}>Linked Horses</h3>
-
-      {(typedLinks.length ?? 0) ? (
-  <ul style={{ paddingLeft: 18 }}>
-    {typedLinks.map((l) => {
-      const h = linkedById.get(l.horse_id);
-      const label = h ? `${h.name ?? "(no name)"} (${h.status ?? ""})` : l.horse_id;
-
-      return (
-        <li key={l.horse_id} style={{ marginBottom: 8 }}>
-          <span>
-            {label}
-            {l.relationship ? ` — ${l.relationship}` : ""}
-          </span>{" "}
-          <form
-            action={unlinkHorseFromRiderAction.bind(null, riderId, l.horse_id)}
-            style={{ display: "inline" }}
-          >
-            {/* For admin-safe unlink action */}
-            {profile.role === "admin" ? (
-              <input type="hidden" name="club_id" value={rider.club_id} />
-            ) : null}
-
-            <button type="submit" style={{ marginLeft: 8 }}>
-              Unlink
-            </button>
-          </form>{" "}
-          {h && (
-            <Link href={`/club/horses/${h.id}`} style={{ marginLeft: 8 }}>
-              Open horse
-            </Link>
-          )}
-        </li>
-      );
-    })}
-  </ul>
-) : (
-  <p>No linked horses.</p>
-)}
-
-
-      <h4 style={{ marginTop: 18 }}>Link a horse</h4>
-      <form
-        action={linkHorseToRiderAction.bind(null, riderId)}
-        style={{
-          display: "flex",
-          gap: 8,
-          alignItems: "center",
-          flexWrap: "wrap",
-        }}
-      >
-        {/* For admin-safe link action */}
-        {profile.role === "admin" ? (
-          <input type="hidden" name="club_id" value={rider.club_id} />
-        ) : null}
-
-        <select name="horse_id" required style={{ padding: 8, minWidth: 240 }}>
-          <option value="">Select horse…</option>
-          {available.map((h) => (
-            <option key={h.id} value={h.id}>
-              {h.name}
-            </option>
-          ))}
-        </select>
-
-        <input
-          name="relationship"
-          placeholder="relationship (optional)"
-          style={{ padding: 8 }}
-        />
-        <button type="submit" style={{ padding: 10 }}>
-          Link
-        </button>
-      </form>
-    </>
+    </div>
   );
 }

@@ -1,44 +1,29 @@
 import Link from "next/link";
+import { NoClub, PageHeader, StatusBadge, card, ghost, input, muted, page, primary, rowLink, td, th, thead, tr } from "../ui";
 import { requireClubAdmin } from "@/lib/auth/requireClubAdmin";
 import { applyClubScope } from "@/lib/db/applyClubScope";
 
 type SearchParams = {
-  q?: string;      // name search
-  status?: string; // status filter
-  club?: string;   // club_id (admin only)
+  q?: string;
+  status?: string;
+  club?: string;
 };
 
 export default async function HorsesPage({
   searchParams,
 }: {
-  // In newer Next versions, searchParams can be a Promise (sync dynamic APIs)
   searchParams?: Promise<SearchParams>;
 }) {
   const { supabase, clubId, profile } = await requireClubAdmin();
 
-  // Non-admins must have a club assigned
-  if (!clubId && profile.role !== "admin") {
-    return (
-      <>
-        <h2>Horses</h2>
-        <p>
-          You don’t have a club assigned. Ask an admin to assign your profile a
-          club_id.
-        </p>
-        <Link href="/club/clubs">Ir a Clubs</Link>
-      </>
-    );
-  }
+  if (!clubId && profile.role !== "admin") return <NoClub />;
 
-  // Unwrap searchParams Promise (if present)
   const sp = (await searchParams) ?? {};
 
-  // Read filters from URL (?q=...&status=...&club=...)
   const q = (sp.q ?? "").trim();
   const status = (sp.status ?? "").trim();
-  const club = (sp.club ?? "").trim(); // club UUID (admin only)
+  const club = (sp.club ?? "").trim();
 
-  // Admin-only: load clubs for a dropdown filter
   const clubs =
     profile.role === "admin"
       ? (
@@ -49,7 +34,6 @@ export default async function HorsesPage({
         ).data ?? []
       : [];
 
-  // Base query with join to clubs (FK required: horses.club_id -> clubs.id)
   let query = supabase
     .from("horses")
     .select(
@@ -70,10 +54,8 @@ export default async function HorsesPage({
     )
     .order("name", { ascending: true });
 
-  // Scope to user's club unless admin
   query = applyClubScope(query, profile, clubId);
 
-  // Apply manual filters
   if (q) query = query.ilike("name", `%${q}%`);
   if (status) query = query.eq("status", status);
   if (profile.role === "admin" && club) query = query.eq("club_id", club);
@@ -81,51 +63,31 @@ export default async function HorsesPage({
   const { data: horses, error } = await query;
   if (error) throw new Error(error.message);
 
+  const isAdmin = profile.role === "admin";
+
   return (
-    <>
-      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-        <h2 style={{ margin: 0 }}>Horses</h2>
-        <Link href="/club/horses/new">+ New Horse</Link>
-      </div>
+    <div className={page}>
+      <PageHeader
+        title="Caballos"
+        subtitle={`${horses?.length ?? 0} ${horses?.length === 1 ? "caballo" : "caballos"}`}
+        action={
+          <Link href="/club/horses/new" className={primary}>
+            + Nuevo caballo
+          </Link>
+        }
+      />
 
-      {/* Filters */}
-      <form
-        method="get"
-        style={{
-          display: "flex",
-          gap: 8,
-          marginTop: 12,
-          flexWrap: "wrap",
-          alignItems: "center",
-        }}
-      >
-        <input
-          name="q"
-          placeholder="Search name…"
-          defaultValue={q}
-          style={{ padding: 6 }}
-        />
-
-        <select
-          name="status"
-          defaultValue={status}
-          style={{ padding: 6 }}
-          aria-label="Filter by status"
-        >
-          <option value="">All statuses</option>
-          <option value="active">active</option>
-          <option value="inactive">inactive</option>
-          <option value="retired">retired</option>
+      <form method="get" className="flex flex-wrap items-end gap-3">
+        <input name="q" placeholder="Buscar nombre…" defaultValue={q} className={input + " w-56"} />
+        <select name="status" defaultValue={status} className={input + " w-40"} aria-label="Estatus">
+          <option value="">Todos los estatus</option>
+          <option value="active">Activo</option>
+          <option value="inactive">Inactivo</option>
+          <option value="retired">Retirado</option>
         </select>
-
-        {profile.role === "admin" ? (
-          <select
-            name="club"
-            defaultValue={club}
-            style={{ padding: 6, minWidth: 220 }}
-            aria-label="Filter by club"
-          >
-            <option value="">All clubs</option>
+        {isAdmin ? (
+          <select name="club" defaultValue={club} className={input + " w-56"} aria-label="Club">
+            <option value="">Todos los clubes</option>
             {clubs.map((c: any) => (
               <option key={c.id} value={c.id}>
                 {c.name}
@@ -133,53 +95,52 @@ export default async function HorsesPage({
             ))}
           </select>
         ) : null}
-
-        <button type="submit" style={{ padding: "6px 10px" }}>
-          Filter
+        <button type="submit" className={ghost + " py-2"}>
+          Filtrar
         </button>
-
-        <Link href="/club/horses" style={{ padding: "6px 10px" }}>
-          Reset
+        <Link href="/club/horses" className={ghost + " py-2"}>
+          Limpiar
         </Link>
       </form>
 
-      <div style={{ marginTop: 12 }}>
+      <section className={card}>
         {horses?.length ? (
-          <table
-            cellPadding={8}
-            style={{ borderCollapse: "collapse", width: "100%" }}
-          >
-            <thead>
-              <tr style={{ textAlign: "left", borderBottom: "1px solid #ddd" }}>
-                <th>Name</th>
-                <th>Club</th>
-		 <th>Microchip</th>
-                <th>Sex</th>
-                <th>Birth Year</th>
-                <th>Status</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {horses.map((h: any) => (
-                <tr key={h.id} style={{ borderBottom: "1px solid #f0f0f0" }}>
-                  <td>{h.name}</td>
-                  <td>{h.clubs?.name ?? "-"}</td>
-		  <td>{h.microchip ?? "-"}</td>
-                  <td>{h.sex ?? "-"}</td>
-                  <td>{h.birth_year ?? "-"}</td>
-                  <td>{h.status}</td>
-                  <td>
-                    <Link href={`/club/horses/${h.id}`}>Open</Link>
-                  </td>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className={thead}>
+                  <th className={th}>Nombre</th>
+                  {isAdmin ? <th className={th}>Club</th> : null}
+                  <th className={th}>Microchip</th>
+                  <th className={th}>Sexo</th>
+                  <th className={th}>Año</th>
+                  <th className={th}>Estatus</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {horses.map((h: any) => (
+                  <tr key={h.id} className={tr + " hover:bg-slate-50 dark:hover:bg-slate-800/50"}>
+                    <td className={td}>
+                      <Link href={`/club/horses/${h.id}`} className={rowLink}>
+                        {h.name}
+                      </Link>
+                    </td>
+                    {isAdmin ? <td className={td}>{h.clubs?.name ?? "—"}</td> : null}
+                    <td className={td + " font-mono text-xs text-slate-600 dark:text-slate-300"}>{h.microchip ?? "—"}</td>
+                    <td className={td}>{h.sex ?? "—"}</td>
+                    <td className={td}>{h.birth_year ?? "—"}</td>
+                    <td className={td}>
+                      <StatusBadge status={h.status} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         ) : (
-          <p style={{ marginTop: 12 }}>No horses yet.</p>
+          <p className={muted}>No hay caballos.</p>
         )}
-      </div>
-    </>
+      </section>
+    </div>
   );
 }

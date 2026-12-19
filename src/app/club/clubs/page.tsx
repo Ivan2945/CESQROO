@@ -19,14 +19,15 @@ type ClubStat = {
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
-export default async function AdminClubsPage() {
+export default async function AdminClubsPage({ searchParams }: { searchParams?: Promise<{ tipo?: string }> }) {
   await requireAdmin();
+  const tipo = (await searchParams)?.tipo === "visitante" ? "visitante" : "circuito";
 
   const supabase = await supabaseServer();
 
   const { data, error } = await supabase
     .from("clubs")
-    .select("id, name, slug")
+    .select("id, name, slug, kind")
     .order("name", { ascending: true });
 
   if (error) {
@@ -34,9 +35,11 @@ export default async function AdminClubsPage() {
   }
 
   const clubsRaw = data ?? [];
+  const shown = clubsRaw.filter((c) => (c.kind ?? "circuito") === tipo);
+  const visitorCount = clubsRaw.filter((c) => c.kind === "visitante").length;
 
   const stats: ClubStat[] = await Promise.all(
-    clubsRaw.map(async (club) => {
+    shown.map(async (club) => {
       const [{ count: ridersCount, error: ridersError }, { count: horsesCount, error: horsesError }, pairsRes] =
         await Promise.all([
           supabase
@@ -92,7 +95,27 @@ export default async function AdminClubsPage() {
 
   return (
     <div className={page}>
-      <PageHeader title="Clubes" subtitle={`${stats.length} clubes registrados`} />
+      <PageHeader title="Clubes" subtitle={tipo === "visitante" ? `${stats.length} clubes visitantes` : `${stats.length} clubes del circuito`} />
+
+      <div className="flex gap-1.5">
+        {(
+          [
+            ["circuito", `Circuito · ${clubsRaw.length - visitorCount}`],
+            ["visitante", `Visitantes · ${visitorCount}`],
+          ] as const
+        ).map(([k, t]) => (
+          <Link
+            key={k}
+            href={k === "circuito" ? "/club/clubs" : "/club/clubs?tipo=visitante"}
+            className={
+              "rounded-lg px-3 py-1.5 text-sm font-semibold transition " +
+              (tipo === k ? "bg-blue-600 text-white" : "border border-slate-300 text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800")
+            }
+          >
+            {t}
+          </Link>
+        ))}
+      </div>
 
       <AdminQuickCreate
         clubs={clubsRaw}

@@ -91,6 +91,7 @@ export default async function AppHeader() {
         { href: "/admin/show-riders", label: "Combinar jinetes" },
         { href: "/admin/show-horses", label: "Combinar caballos" },
         { href: "/admin/show-clubs", label: "Combinar clubs" },
+        { href: "/admin/por-revisar", label: "Por revisar" },
         { href: "/inscripciones", label: "Inscripciones / Resultados ↗" },
         { href: toClub("/club"), label: "Club ↗" },
       ]

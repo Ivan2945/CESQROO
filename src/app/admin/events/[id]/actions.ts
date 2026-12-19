@@ -7,6 +7,8 @@ import { dayCommitted, type DayStateMap } from "@/lib/events/locks";
 import { binomioDayKey } from "@/lib/events/classCounts";
 import type { ActionResult } from "@/lib/types/actions";
 import { canManageEvent } from "@/lib/auth/eventAccess";
+import { after } from "next/server";
+import { linkCatalogSafe } from "@/lib/catalog/link";
 
 async function isAdminUser() {
   const supabase = await supabaseServer();
@@ -385,6 +387,7 @@ export async function addEntryAction(input: AddEntryInput): Promise<ActionResult
     await supabaseAdmin.from("event_class_setup").update({ start_order }).eq("id", setupRow.id);
   }
 
+  after(() => linkCatalogSafe(input.eventId));
   revalidatePath(`/admin/events/${input.eventId}`);
   revalidatePath(`/admin/admon-eventos/${input.eventId}`);
   return { ok: true, data: undefined, message: "Participación agregada." };
@@ -540,6 +543,7 @@ export async function updateEntryAction(input: EditEntryInput): Promise<ActionRe
     }
   }
 
+  after(() => linkCatalogSafe(input.eventId));
   revalidatePath(`/admin/events/${input.eventId}`);
   return { ok: true, data: undefined, message: "Participación actualizada." };
 }

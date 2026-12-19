@@ -2,6 +2,8 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { normalizeConfig, isAllowedSection, isSectionAllowedOnDay, isValidDay } from "@/lib/events/config";
 import { binomioDayKey } from "@/lib/events/classCounts";
 import type { RegisterPayload, EntryInput } from "@/lib/types/events";
+import { after } from "next/server";
+import { linkCatalogSafe } from "@/lib/catalog/link";
 
 export const dynamic = "force-dynamic";
 
@@ -306,5 +308,6 @@ export async function POST(
     }
   }
 
+  after(() => linkCatalogSafe(event.id));
   return Response.json({ ok: true, count: rows.length, clubCreated });
 }

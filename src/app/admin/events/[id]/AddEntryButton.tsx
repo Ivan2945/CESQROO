@@ -18,8 +18,8 @@ export function AddEntryButton({ eventId, slug, config: rawConfig }: { eventId: 
   const router = useRouter();
 
   const [clubs, setClubs] = useState<{ id: string; name: string }[]>([]);
-  const [riders, setRiders] = useState<{ id: string; first_name: string; last_name: string; full_name?: string | null }[]>([]);
-  const [horses, setHorses] = useState<{ id: string; name: string }[]>([]);
+  const [riders, setRiders] = useState<{ id: string; first_name: string; last_name: string; full_name?: string | null; hint?: string }[]>([]);
+  const [horses, setHorses] = useState<{ id: string; name: string; hint?: string; warn?: boolean }[]>([]);
 
   const [clubId, setClubId] = useState("");
   const [rider, setRider] = useState("");
@@ -38,8 +38,8 @@ export function AddEntryButton({ eventId, slug, config: rawConfig }: { eventId: 
     fetch(`/api/events/${slug}/roster`).then((r) => r.json()).then((d) => { setRiders(d.riders ?? []); setHorses(d.horses ?? []); }).catch(() => {});
   }, [open, slug, clubs.length]);
 
-  const riderItems = useMemo(() => riders.map((r) => ({ id: r.id, label: riderName(r) })).sort(byName((x) => x.label)), [riders]);
-  const horseItems = useMemo(() => horses.map((h) => ({ id: h.id, label: h.name })), [horses]);
+  const riderItems = useMemo(() => riders.map((r) => ({ id: r.id, label: riderName(r), hint: r.hint })).sort(byName((x) => x.label)), [riders]);
+  const horseItems = useMemo(() => horses.map((h) => ({ id: h.id, label: h.name, hint: h.hint, warn: h.warn })), [horses]);
   const sectionOpts = selectableSectionsUnion(config, height);
 
   function reset() {

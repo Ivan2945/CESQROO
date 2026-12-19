@@ -1,6 +1,8 @@
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { isAdminApi } from "@/lib/auth/isAdminApi";
 import { normalizeConfig, mixedSectionNames } from "@/lib/events/config";
+import { after } from "next/server";
+import { linkCatalogSafe } from "@/lib/catalog/link";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -148,6 +150,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     }
   }
 
+  after(() => linkCatalogSafe(event.id));
   return Response.json({
     entry: {
       id: entry.id, rider: riderName, horse: horseName, height: b.height, section: b.section,

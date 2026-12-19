@@ -2,6 +2,8 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { normalizeConfig, isAllowedSection, isSectionAllowedOnDay, isValidDay } from "@/lib/events/config";
 import { buildClassStatusMap, lockedDays, type DayStateMap } from "@/lib/events/locks";
 import type { UpdatePayload, EntryInput } from "@/lib/types/events";
+import { after } from "next/server";
+import { linkCatalogSafe } from "@/lib/catalog/link";
 
 export const dynamic = "force-dynamic";
 
@@ -252,6 +254,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     if (error) return bad("Error al agregar: " + error.message);
   }
 
+  after(() => linkCatalogSafe(event.id));
   return Response.json({
     ok: true,
     deleted: deletedIds.length,

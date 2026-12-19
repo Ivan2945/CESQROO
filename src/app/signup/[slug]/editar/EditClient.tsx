@@ -92,10 +92,10 @@ export default function EditClient({ slug }: { slug: string }) {
   const config = normalizeConfig(event?.config);
 
   const riderItems = useMemo(
-    () => riders.map((r) => ({ id: r.id, label: riderName(r) })).sort(byName((x) => x.label)),
+    () => riders.map((r) => ({ id: r.id, label: riderName(r), hint: r.hint })).sort(byName((x) => x.label)),
     [riders]
   );
-  const horseItems = useMemo(() => horses.map((h) => ({ id: h.id, label: h.name })), [horses]);
+  const horseItems = useMemo(() => horses.map((h) => ({ id: h.id, label: h.name, hint: h.hint, warn: h.warn })), [horses]);
 
   useEffect(() => {
     fetch(`/api/events/${slug}`)

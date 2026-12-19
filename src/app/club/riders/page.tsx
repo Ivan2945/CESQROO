@@ -1,6 +1,7 @@
+import { currentInscritos } from "@/lib/memberships/inscritos";
 import { byName, riderName } from "@/lib/names";
 import Link from "next/link";
-import { NoClub, PageHeader, StatusBadge, card, ghost, input, muted, page, primary, regTag, rowLink, td, th, thead, tr } from "../ui";
+import { InscritoBadge, NoClub, PageHeader, StatusBadge, card, ghost, input, muted, page, primary, regTag, rowLink, td, th, thead, tr } from "../ui";
 import { requireClubAdmin } from "@/lib/auth/requireClubAdmin";
 import { applyClubScope } from "@/lib/db/applyClubScope";
 
@@ -66,6 +67,7 @@ export default async function RidersPage({
 
   const { data: riders, error } = await query;
   if (error) throw new Error(error.message);
+  const inscritos = await currentInscritos();
 
   const isAdmin = profile.role === "admin";
 
@@ -127,6 +129,7 @@ export default async function RidersPage({
                       <Link href={`/club/riders/${r.id}`} className={rowLink}>
                         {riderName(r)}
                       </Link>
+                      {inscritos.riders.has(r.id) ? <span className="ml-2"><InscritoBadge year={inscritos.year} /></span> : null}
                     </td>
                     {isAdmin ? <td className={td}>{r.clubs?.name ?? "—"}</td> : null}
                     <td className={td + " text-slate-600 dark:text-slate-300"}>{r.email ?? "—"}</td>

@@ -17,6 +17,7 @@ export type ClubInfo = {
   state: string | null;
   address: string | null;
   notes: string | null;
+  kind?: string | null;
 };
 
 function F({ l, children, wide }: { l: string; children: React.ReactNode; wide?: boolean }) {
@@ -42,9 +43,17 @@ export default function ClubForm({ club, isAdmin }: { club: ClubInfo; isAdmin: b
           <input name="short_name" defaultValue={club.short_name ?? ""} className={input} />
         </F>
         {isAdmin ? (
-          <F l="Slug" wide>
-            <input name="slug" defaultValue={club.slug ?? ""} className={input + " font-mono"} />
-          </F>
+          <>
+            <F l="Tipo de club">
+              <select name="kind" defaultValue={club.kind ?? "circuito"} className={input}>
+                <option value="circuito">Circuito (registrado)</option>
+                <option value="visitante">Visitante (otro estado / ocasional)</option>
+              </select>
+            </F>
+            <F l="Slug">
+              <input name="slug" defaultValue={club.slug ?? ""} className={input + " font-mono"} />
+            </F>
+          </>
         ) : null}
         <F l="Representante">
           <input name="representative" defaultValue={club.representative ?? ""} className={input} />

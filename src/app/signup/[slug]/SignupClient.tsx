@@ -202,10 +202,10 @@ export default function SignupClient({ slug, extemp = false }: { slug: string; e
     );
   }
   const riderItems = useMemo(
-    () => riders.map((r) => ({ id: r.id, label: riderName(r) })).sort(byName((x) => x.label)),
+    () => riders.map((r) => ({ id: r.id, label: riderName(r), hint: r.hint })).sort(byName((x) => x.label)),
     [riders]
   );
-  const horseItems = useMemo(() => horses.map((h) => ({ id: h.id, label: h.name })), [horses]);
+  const horseItems = useMemo(() => horses.map((h) => ({ id: h.id, label: h.name, hint: h.hint, warn: h.warn })), [horses]);
 
   const addEntry = () => setEntries((es) => [...es, emptyEntry()]);
   const removeEntry = (i: number) =>

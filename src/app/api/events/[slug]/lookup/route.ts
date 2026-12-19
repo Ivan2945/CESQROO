@@ -1,4 +1,4 @@
-import { byName, riderName } from "@/lib/names";
+import { showRoster } from "@/lib/catalog/roster";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { LookupPayload } from "@/lib/types/events";
 
@@ -50,10 +50,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     .order("created_at", { ascending: true });
 
   // All show riders/horses so edits can pick/reuse any of them.
-  const [{ data: riders }, { data: horses }] = await Promise.all([
-    supabaseAdmin.from("show_riders").select("id, first_name, last_name, full_name"),
-    supabaseAdmin.from("show_horses").select("id, name").order("name"),
-  ]);
+  const { riders, horses } = await showRoster();
 
   return Response.json({
     clubId,
@@ -61,7 +58,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     submissionId: matched[0].id,
     committedDays,
     entries: entries ?? [],
-    riders: [...(riders ?? [])].sort(byName(riderName)),
-    horses: horses ?? [],
+    riders,
+    horses,
   });
 }

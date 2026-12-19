@@ -28,11 +28,14 @@ export type RosterRider = {
   first_name: string;
   last_name: string;
   full_name?: string | null;
+  hint?: string;
 };
 
 export type RosterHorse = {
   id: string;
   name: string;
+  hint?: string;
+  warn?: boolean;
 };
 
 export type ClubRoster = {

@@ -1,3 +1,4 @@
+import { currentInscritos } from "@/lib/memberships/inscritos";
 import { byName, riderName } from "@/lib/names";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -5,6 +6,7 @@ import { requireClubAdmin } from "@/lib/auth/requireClubAdmin";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import ClubForm, { type ClubInfo } from "./ClubForm";
 import {
+  InscritoBadge,
   PageHeader,
   Stat,
   StatusBadge,
@@ -45,6 +47,7 @@ export default async function ClubDetailPage({ params }: { params: Promise<{ id:
   const users = (usersRes.data ?? []) as { user_id: string; name: string | null; role: string }[];
   const latest = latestByHorse((testsRes.data ?? []) as { horse_id: string; test_date: string; expires_on: string; result: string | null }[]);
 
+  const inscritos = await currentInscritos();
   const today = todayISO();
   const in30 = addDaysISO(30);
   const activeRiders = riders.filter((r) => r.status === "active");
@@ -64,6 +67,7 @@ export default async function ClubDetailPage({ params }: { params: Promise<{ id:
           <span className="flex flex-wrap items-center gap-3">
             {club.name}
             {club.short_name ? <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-700 dark:bg-slate-700 dark:text-slate-200">{club.short_name}</span> : null}
+            {club.kind === "visitante" ? <span className="rounded-full bg-violet-100 px-2 py-0.5 text-xs font-semibold text-violet-800 dark:bg-violet-900/40 dark:text-violet-300">Visitante</span> : null}
           </span>
         }
         subtitle={contact || [club.city, club.state].filter(Boolean).join(", ") || undefined}
@@ -84,8 +88,8 @@ export default async function ClubDetailPage({ params }: { params: Promise<{ id:
       />
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Jinetes activos" value={activeRiders.length} />
-        <Stat label="Caballos activos" value={activeHorses.length} />
+        <Stat label={`Jinetes activos · ${activeRiders.filter((r) => inscritos.riders.has(r.id)).length} inscritos`} value={activeRiders.length} />
+        <Stat label={`Caballos activos · ${activeHorses.filter((h) => inscritos.horses.has(h.id)).length} inscritos`} value={activeHorses.length} />
         <Stat label="Coggins vigentes" value={cogginsOk} tone="green" href={isAdmin ? `/club/tests?club=${id}&estado=valid` : "/club/tests?estado=valid"} />
         <Stat label="Coggins pendientes" value={cogginsBad} tone={cogginsBad ? "red" : "green"} href={isAdmin ? `/club/tests?club=${id}` : "/club/tests"} />
       </div>
@@ -123,6 +127,7 @@ export default async function ClubDetailPage({ params }: { params: Promise<{ id:
                     <Link href={`/club/riders/${r.id}`} className={rowLink}>
                       {riderName(r)}
                     </Link>
+                    {inscritos.riders.has(r.id) ? <InscritoBadge year={inscritos.year} /> : null}
                     <span className={regTag + " ml-auto mr-2"}>{r.reg_number}</span>
                     <StatusBadge status={r.status} />
                   </li>
@@ -144,6 +149,7 @@ export default async function ClubDetailPage({ params }: { params: Promise<{ id:
                     <Link href={`/club/horses/${h.id}`} className={rowLink}>
                       {h.name}
                     </Link>
+                    {inscritos.horses.has(h.id) ? <InscritoBadge year={inscritos.year} /> : null}
                     <span className={regTag + " ml-auto mr-2"}>{h.reg_number}</span>
                     {h.status === "active" ? <TestBadge status={cogginsStatus(latest.get(h.id), today, in30)} /> : <StatusBadge status={h.status} />}
                   </li>

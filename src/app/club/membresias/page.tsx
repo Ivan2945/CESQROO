@@ -19,7 +19,7 @@ export default async function MembershipsPage({ searchParams }: { searchParams?:
 
   const [{ data: clubs }, { data: series }] = isAdmin
     ? await Promise.all([
-        supabaseAdmin.from("clubs").select("id, name").order("name"),
+        supabaseAdmin.from("clubs").select("id, name").eq("kind", "circuito").order("name"),
         supabaseAdmin.from("series").select("id, name").order("name"),
       ])
     : [{ data: [] }, { data: [] }];

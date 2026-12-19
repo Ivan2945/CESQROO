@@ -1,5 +1,7 @@
+import { currentInscritos } from "@/lib/memberships/inscritos";
 import Link from "next/link";
 import {
+  InscritoBadge,
   NoClub,
   PageHeader,
   StatusBadge,
@@ -93,6 +95,7 @@ export default async function HorsesPage({
     ? await supabase.from("horse_tests").select("horse_id, test_date, expires_on, result").in("horse_id", horseIds)
     : { data: [] as any[] };
   const latest = latestByHorse((tests ?? []) as any[]);
+  const inscritos = await currentInscritos();
   const today = todayISO();
   const in30 = addDaysISO(30);
 
@@ -158,6 +161,7 @@ export default async function HorsesPage({
                       <Link href={`/club/horses/${h.id}`} className={rowLink}>
                         {h.name}
                       </Link>
+                      {inscritos.horses.has(h.id) ? <span className="ml-2"><InscritoBadge year={inscritos.year} /></span> : null}
                     </td>
                     {isAdmin ? <td className={td}>{h.clubs?.name ?? "—"}</td> : null}
                     <td className={td + " font-mono text-xs text-slate-600 dark:text-slate-300"}>{h.microchip ?? "—"}</td>

@@ -1,5 +1,7 @@
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { selectableSectionsUnion, type EventConfig } from "@/lib/events/config";
+import { after } from "next/server";
+import { linkCatalogSafe } from "@/lib/catalog/link";
 
 // A row is a flat string map. Known field keys: club, representante, coach,
 // telefono, email, jinete, nombre, apellido, caballo, altura, seccion, dias,
@@ -243,5 +245,6 @@ export async function importEntries(
     return { ok: false, error: "Error al importar: " + (e as Error).message };
   }
 
+  after(() => linkCatalogSafe(eventId));
   return { ok: true, clubsCreated, submissionsCreated, entriesCreated };
 }

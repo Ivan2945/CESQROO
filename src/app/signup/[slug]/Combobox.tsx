@@ -22,7 +22,7 @@ export function Combobox({
   invalid,
   title,
 }: {
-  items: { id: string; label: string }[];
+  items: { id: string; label: string; hint?: string; warn?: boolean }[];
   query: string;
   onQueryChange: (text: string) => void;
   onSelectExisting: (id: string, label: string) => void;
@@ -80,9 +80,10 @@ export function Combobox({
                   onSelectExisting(it.id, it.label);
                   setOpen(false);
                 }}
-                className="block w-full px-3 py-2 text-left text-sm text-slate-900 hover:bg-blue-50"
+                className="flex w-full items-baseline justify-between gap-3 px-3 py-2 text-left text-sm text-slate-900 hover:bg-blue-50"
               >
-                {it.label}
+                <span>{it.label}</span>
+                {it.hint ? <span className={"shrink-0 text-xs " + (it.warn ? "font-semibold text-amber-700" : "text-slate-500")}>{it.hint}</span> : null}
               </button>
             </li>
           ))}

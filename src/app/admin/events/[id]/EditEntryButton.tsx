@@ -44,15 +44,15 @@ export function EditEntryButton({ entry, eventId, slug, config: rawConfig, curre
   const [renameRecord, setRenameRecord] = useState(true);
 
   // Load the directory of riders/horses/clubs for the typeahead (once, when opened).
-  const [riders, setRiders] = useState<{ id: string; first_name: string; last_name: string; full_name?: string | null }[]>([]);
-  const [horses, setHorses] = useState<{ id: string; name: string }[]>([]);
+  const [riders, setRiders] = useState<{ id: string; first_name: string; last_name: string; full_name?: string | null; hint?: string }[]>([]);
+  const [horses, setHorses] = useState<{ id: string; name: string; hint?: string; warn?: boolean }[]>([]);
   const [clubs, setClubs] = useState<{ id: string; name: string }[]>([]);
   useEffect(() => {
     if (!open || riders.length) return;
     fetch(`/api/events/${slug}/roster`).then((r) => r.json()).then((d) => { setRiders(d.riders ?? []); setHorses(d.horses ?? []); setClubs(d.clubs ?? []); }).catch(() => {});
   }, [open, slug, riders.length]);
-  const riderItems = useMemo(() => riders.map((r) => ({ id: r.id, label: riderName(r) })).sort(byName((x) => x.label)), [riders]);
-  const horseItems = useMemo(() => horses.map((h) => ({ id: h.id, label: h.name })), [horses]);
+  const riderItems = useMemo(() => riders.map((r) => ({ id: r.id, label: riderName(r), hint: r.hint })).sort(byName((x) => x.label)), [riders]);
+  const horseItems = useMemo(() => horses.map((h) => ({ id: h.id, label: h.name, hint: h.hint, warn: h.warn })), [horses]);
 
   // Configured sections for the height (union across days), plus Training/FC.
   const sectionOpts = selectableSectionsUnion(config, height);

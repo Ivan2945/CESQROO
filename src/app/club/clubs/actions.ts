@@ -66,6 +66,8 @@ export async function updateClubAction(clubId: string, _prev: ClubUpdateState, f
     if (!name) return { ok: false, message: "El nombre es obligatorio." };
     patch.name = name;
     patch.slug = opt("slug");
+    const kind = getText(formData, "kind");
+    if (kind === "circuito" || kind === "visitante") patch.kind = kind;
   }
 
   const { error } = await supabaseAdmin.from("clubs").update(patch).eq("id", clubId);

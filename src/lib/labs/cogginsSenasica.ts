@@ -185,5 +185,10 @@ export function parseSenasicaCoggins(text: string): ParsedCoggins[] {
     });
   }
 
+  const all = Array.from(text.matchAll(new RegExp(RESULT.source, "gi"))).map((m) => normResult(m[1]));
+  if (all.length === out.length && out.some((r) => !r.result) && !all.includes("POSITIVO")) {
+    out.forEach((r, i) => (r.result = all[i]));
+  }
+
   return out;
 }

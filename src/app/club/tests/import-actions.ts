@@ -157,7 +157,12 @@ export async function previewCogginsAction(formData: FormData): Promise<Res<Impo
     const safeName = file.name.replace(/[^A-Za-z0-9._-]+/g, "_").slice(-80);
     const storagePath = `${clubId}/${Date.now()}-${safeName}`;
     const up = await supabaseAdmin.storage.from(BUCKET).upload(storagePath, buffer, { contentType: "application/pdf", upsert: false });
-    if (up.error) return fail(`No se pudo guardar el PDF: ${up.error.message}`);
+    if (up.error)
+      return fail(
+        /exceeded the maximum allowed size/i.test(up.error.message)
+          ? "El PDF es más grande que el límite del almacenamiento. Suba el límite del bucket lab-pdfs en Supabase (Storage)."
+          : `No se pudo guardar el PDF: ${up.error.message}`
+      );
 
     const { text, pagesRead } = await ocrInChunks(buffer, source, safeName, apiKey);
     const parsed = parseSenasicaCoggins(text);

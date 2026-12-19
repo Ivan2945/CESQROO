@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth/requireAdmin";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { linkCatalog, linkCatalogSafe, type CatalogKind, type LinkSummary } from "@/lib/catalog/link";
+import { nameKey } from "@/lib/memberships/bulkMatch";
 
 type Res<T> = { ok: true; data: T; message?: string } | { ok: false; message: string };
 
@@ -46,6 +47,20 @@ async function load(id: string) {
 
 async function resolve(ids: string[], userId: string) {
   await supabaseAdmin.from("catalog_review").update({ resolved_at: new Date().toISOString(), resolved_by: userId }).in("id", ids);
+}
+
+async function siblings(r: Review) {
+  let q = supabaseAdmin
+    .from("catalog_review")
+    .select("id, kind, show_id, target_id, club_id, typed_name, created_record, event_id, resolved_at")
+    .eq("kind", r.kind)
+    .is("resolved_at", null)
+    .neq("id", r.id);
+  q = r.club_id ? q.eq("club_id", r.club_id) : q.is("club_id", null);
+  const { data, error } = await q;
+  if (error) throw new Error(error.message);
+  const key = nameKey(r.typed_name);
+  return ((data ?? []) as Review[]).filter((x) => nameKey(x.typed_name) === key);
 }
 
 async function count(table: string, col: string, id: string) {
@@ -101,12 +116,19 @@ export async function confirmReviewsAction(ids: string[]): Promise<Res<number>> 
   try {
     const { userId } = await requireAdmin();
     if (!ids.length) return { ok: false, message: "Nada seleccionado." };
-    const { data } = await supabaseAdmin.from("catalog_review").select("id, target_id").in("id", ids).is("resolved_at", null);
-    const ready = (data ?? []).filter((r) => r.target_id).map((r) => r.id as string);
-    if (!ready.length) return { ok: false, message: "Los seleccionados no tienen conexión que confirmar." };
-    await resolve(ready, userId);
+    const { data, error } = await supabaseAdmin
+      .from("catalog_review")
+      .select("id, kind, show_id, target_id, club_id, typed_name, created_record, event_id, resolved_at")
+      .in("id", ids)
+      .is("resolved_at", null);
+    if (error) return { ok: false, message: error.message };
+    const rows = ((data ?? []) as Review[]).filter((r) => r.target_id);
+    if (!rows.length) return { ok: false, message: "Los seleccionados no tienen conexión que confirmar." };
+    const all = new Set(rows.map((r) => r.id));
+    for (const r of rows) for (const sib of await siblings(r)) if (sib.target_id === r.target_id) all.add(sib.id);
+    await resolve([...all], userId);
     refresh();
-    return { ok: true, data: ready.length, message: `${ready.length} confirmados.` };
+    return { ok: true, data: all.size, message: `${all.size} confirmados.` };
   } catch (e) {
     return { ok: false, message: e instanceof Error ? e.message : "Error." };
   }
@@ -121,29 +143,39 @@ export async function relinkReviewAction(id: string, targetId: string): Promise<
     if (!target) return { ok: false, message: "Registro destino no encontrado." };
 
     const { table, col } = SHOW_TABLE[r.kind];
-    const { error } = await supabaseAdmin.from(table).update({ [col]: targetId }).eq("id", r.show_id);
-    if (error) return { ok: false, message: error.message };
+    const group = [r, ...(await siblings(r))];
+    const oldTargets = new Set<string>();
 
-    if (r.target_id && r.target_id !== targetId && r.created_record) {
-      if (r.kind !== "club") {
-        const { table: t, col: c } = SHOW_TABLE[r.kind];
-        await supabaseAdmin.from(t).update({ [c]: targetId }).eq(c, r.target_id);
-        await supabaseAdmin
-          .from("catalog_review")
-          .update({ target_id: targetId, resolved_at: new Date().toISOString(), resolved_by: userId })
-          .eq("target_id", r.target_id)
-          .is("resolved_at", null);
-      }
-      await removeIfUnused(r.kind, r.target_id, r.kind === "club" ? targetId : null);
+    for (const g of group) {
+      const { error } = await supabaseAdmin.from(table).update({ [col]: targetId }).eq("id", g.show_id);
+      if (error) return { ok: false, message: error.message };
+      if (g.target_id && g.target_id !== targetId && g.created_record) oldTargets.add(g.target_id);
     }
 
-    await supabaseAdmin
+    for (const old of oldTargets) {
+      const { error } = await supabaseAdmin.from(table).update({ [col]: targetId }).eq(col, old);
+      if (error) return { ok: false, message: error.message };
+      await supabaseAdmin
+        .from("catalog_review")
+        .update({ target_id: targetId, resolved_at: new Date().toISOString(), resolved_by: userId })
+        .eq("kind", r.kind)
+        .eq("target_id", old)
+        .is("resolved_at", null);
+      await removeIfUnused(r.kind, old, r.kind === "club" ? targetId : null);
+    }
+
+    const { error: resErr } = await supabaseAdmin
       .from("catalog_review")
       .update({ target_id: targetId, resolved_at: new Date().toISOString(), resolved_by: userId })
-      .eq("id", id);
-    if (r.event_id) after(() => linkCatalogSafe(r.event_id!));
+      .in("id", group.map((g) => g.id));
+    if (resErr) return { ok: false, message: resErr.message };
+
+    const events = [...new Set(group.map((g) => g.event_id).filter(Boolean))] as string[];
+    if (events.length) after(async () => {
+      for (const ev of events) await linkCatalogSafe(ev);
+    });
     refresh();
-    return { ok: true, data: null, message: "Conectado." };
+    return { ok: true, data: null, message: group.length > 1 ? `Conectado (${group.length} registros con el mismo nombre).` : "Conectado." };
   } catch (e) {
     return { ok: false, message: e instanceof Error ? e.message : "Error." };
   }

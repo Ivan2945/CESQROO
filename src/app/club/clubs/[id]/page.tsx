@@ -16,6 +16,7 @@ import {
   latestByHorse,
   muted,
   page,
+  regTag,
   rowLink,
   sectionTitle,
   todayISO,
@@ -33,14 +34,14 @@ export default async function ClubDetailPage({ params }: { params: Promise<{ id:
   if (!club) notFound();
 
   const [ridersRes, horsesRes, testsRes, usersRes] = await Promise.all([
-    supabaseAdmin.from("riders").select("id, first_name, last_name, full_name, status").eq("club_id", id),
-    supabaseAdmin.from("horses").select("id, name, status").eq("club_id", id).order("name", { ascending: true }),
+    supabaseAdmin.from("riders").select("id, reg_number, first_name, last_name, full_name, status").eq("club_id", id),
+    supabaseAdmin.from("horses").select("id, reg_number, name, status").eq("club_id", id).order("name", { ascending: true }),
     supabaseAdmin.from("horse_tests").select("horse_id, test_date, expires_on, result").eq("club_id", id),
     supabaseAdmin.from("profiles").select("user_id, name, role").eq("club_id", id),
   ]);
 
-  const riders = ((ridersRes.data ?? []) as { id: string; first_name: string; last_name: string; full_name: string | null; status: string | null }[]).sort(byName(riderName));
-  const horses = (horsesRes.data ?? []) as { id: string; name: string; status: string | null }[];
+  const riders = ((ridersRes.data ?? []) as { id: string; reg_number: string | null; first_name: string; last_name: string; full_name: string | null; status: string | null }[]).sort(byName(riderName));
+  const horses = (horsesRes.data ?? []) as { id: string; reg_number: string | null; name: string; status: string | null }[];
   const users = (usersRes.data ?? []) as { user_id: string; name: string | null; role: string }[];
   const latest = latestByHorse((testsRes.data ?? []) as { horse_id: string; test_date: string; expires_on: string; result: string | null }[]);
 
@@ -122,6 +123,7 @@ export default async function ClubDetailPage({ params }: { params: Promise<{ id:
                     <Link href={`/club/riders/${r.id}`} className={rowLink}>
                       {riderName(r)}
                     </Link>
+                    <span className={regTag + " ml-auto mr-2"}>{r.reg_number}</span>
                     <StatusBadge status={r.status} />
                   </li>
                 ))}
@@ -142,6 +144,7 @@ export default async function ClubDetailPage({ params }: { params: Promise<{ id:
                     <Link href={`/club/horses/${h.id}`} className={rowLink}>
                       {h.name}
                     </Link>
+                    <span className={regTag + " ml-auto mr-2"}>{h.reg_number}</span>
                     {h.status === "active" ? <TestBadge status={cogginsStatus(latest.get(h.id), today, in30)} /> : <StatusBadge status={h.status} />}
                   </li>
                 ))}

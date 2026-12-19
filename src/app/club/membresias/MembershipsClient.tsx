@@ -354,6 +354,7 @@ function MemberRow({
     <tr className={"border-b border-slate-100 align-top dark:border-slate-800 " + (cancelled ? "opacity-50" : "")}>
       <td className="py-2 pr-3 font-semibold">
         {m.rider_name}
+        {m.rider_reg ? <span className="ml-2 font-mono text-xs font-normal text-slate-500 dark:text-slate-400">{m.rider_reg}</span> : null}
         {cancelled ? <span className="ml-2 text-xs font-normal text-red-600 dark:text-red-400">cancelada</span> : null}
       </td>
       {showClub ? <td className="py-2 pr-3">{m.club_name}</td> : null}

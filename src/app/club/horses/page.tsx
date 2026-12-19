@@ -14,6 +14,7 @@ import {
   muted,
   page,
   primary,
+  regTag,
   rowLink,
   td,
   th,
@@ -60,6 +61,7 @@ export default async function HorsesPage({
     .select(
       `
       id,
+      reg_number,
       name,
       sex,
       birth_year,
@@ -77,7 +79,7 @@ export default async function HorsesPage({
 
   query = applyClubScope(query, profile, clubId);
 
-  if (q) query = query.ilike("name", `%${q}%`);
+  if (q) query = query.or(`name.ilike.%${q}%,reg_number.ilike.%${q}%,microchip.ilike.%${q}%`);
   if (status) query = query.eq("status", status);
   if (profile.role === "admin" && club) query = query.eq("club_id", club);
 
@@ -107,7 +109,7 @@ export default async function HorsesPage({
       />
 
       <form method="get" className="flex flex-wrap items-end gap-3">
-        <input name="q" placeholder="Buscar nombre…" defaultValue={q} className={input + " w-56"} />
+        <input name="q" placeholder="Buscar nombre, C#### o chip…" defaultValue={q} className={input + " w-56"} />
         <select name="status" defaultValue={status} className={input + " w-40"} aria-label="Estatus">
           <option value="">Todos los estatus</option>
           <option value="active">Activo</option>
@@ -138,6 +140,7 @@ export default async function HorsesPage({
             <table className="w-full text-sm">
               <thead>
                 <tr className={thead}>
+                  <th className={th}>Reg.</th>
                   <th className={th}>Nombre</th>
                   {isAdmin ? <th className={th}>Club</th> : null}
                   <th className={th}>Microchip</th>
@@ -150,6 +153,7 @@ export default async function HorsesPage({
               <tbody>
                 {horses.map((h: any) => (
                   <tr key={h.id} className={tr + " hover:bg-slate-50 dark:hover:bg-slate-800/50"}>
+                    <td className={td + " " + regTag}>{h.reg_number ?? "—"}</td>
                     <td className={td}>
                       <Link href={`/club/horses/${h.id}`} className={rowLink}>
                         {h.name}

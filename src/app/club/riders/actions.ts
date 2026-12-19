@@ -94,8 +94,6 @@ export async function createRiderAction(formData: FormData) {
   const last_name = getText(formData, "last_name");
   const email = getText(formData, "email") || null;
   const phone = getText(formData, "phone") || null;
-  const rider_number = getText(formData, "rider_number") || null;
-
   if (!first_name || !last_name) {
     throw new Error("first_name and last_name are required.");
   }
@@ -107,7 +105,6 @@ export async function createRiderAction(formData: FormData) {
     full_name: `${first_name} ${last_name}`,
     email,
     phone,
-    rider_number,
   });
 
   if (error) throw new Error(error.message);
@@ -125,8 +122,13 @@ export async function updateRiderAction(riderId: string, formData: FormData) {
   const last_name = getText(formData, "last_name");
   const email = getText(formData, "email") || null;
   const phone = getText(formData, "phone") || null;
-  const rider_number = getText(formData, "rider_number") || null;
   const status = getText(formData, "status") || "active";
+  const reg = getText(formData, "reg_number").toUpperCase();
+  const patch: Record<string, string | null> = { first_name, last_name, full_name: `${first_name} ${last_name}`, email, phone, status };
+  if (profile.role === "admin" && reg) {
+    if (!/^J\d{4,}$/.test(reg)) throw new Error("El número de registro debe ser J seguido de al menos 4 dígitos (ej. J0001).");
+    patch.reg_number = reg;
+  }
 
   if (!first_name || !last_name) {
     throw new Error("first_name and last_name are required.");
@@ -134,11 +136,11 @@ export async function updateRiderAction(riderId: string, formData: FormData) {
 
   const { error } = await supabase
     .from("riders")
-    .update({ first_name, last_name, full_name: `${first_name} ${last_name}`, email, phone, rider_number, status })
+    .update(patch)
     .eq("id", riderId)
     .eq("club_id", club_id);
 
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(/riders_reg_number_key/.test(error.message) ? "Ese número de registro ya está asignado a otro jinete." : error.message);
 
   revalidatePath(`/club/riders/${riderId}`);
   revalidatePath("/club/riders");

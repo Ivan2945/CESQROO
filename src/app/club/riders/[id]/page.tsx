@@ -35,7 +35,7 @@ export default async function RiderDetailPage({ params }: { params: Promise<{ id
 
   let riderQuery = supabase
     .from("riders")
-    .select("id, club_id, first_name, last_name, full_name, email, phone, rider_number, status")
+    .select("id, club_id, reg_number, first_name, last_name, full_name, email, phone, status")
     .eq("id", riderId)
     .single();
 
@@ -97,7 +97,7 @@ export default async function RiderDetailPage({ params }: { params: Promise<{ id
             <StatusBadge status={rider.status} />
           </span>
         }
-        subtitle={[rider.rider_number ? `Jinete #${rider.rider_number}` : null, clubName].filter(Boolean).join(" · ") || undefined}
+        subtitle={[rider.reg_number, clubName].filter(Boolean).join(" · ") || undefined}
         back={{ href: "/club/riders", label: "Jinetes" }}
       />
 
@@ -112,8 +112,14 @@ export default async function RiderDetailPage({ params }: { params: Promise<{ id
             <Field label="Apellidos">
               <input defaultValue={rider.last_name} name="last_name" required className={input} />
             </Field>
-            <Field label="Número de jinete">
-              <input defaultValue={rider.rider_number ?? ""} name="rider_number" className={input} />
+            <Field label="No. de registro">
+              <input
+                defaultValue={rider.reg_number ?? ""}
+                name="reg_number"
+                readOnly={!isAdmin}
+                className={input + " font-mono" + (isAdmin ? "" : " cursor-not-allowed opacity-70")}
+                title={isAdmin ? "Solo administradores pueden cambiarlo" : "Asignado automáticamente"}
+              />
             </Field>
             <Field label="Estatus">
               <select defaultValue={rider.status} name="status" className={input}>

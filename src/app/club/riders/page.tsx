@@ -1,6 +1,6 @@
 import { byName, riderName } from "@/lib/names";
 import Link from "next/link";
-import { NoClub, PageHeader, StatusBadge, card, ghost, input, muted, page, primary, rowLink, td, th, thead, tr } from "../ui";
+import { NoClub, PageHeader, StatusBadge, card, ghost, input, muted, page, primary, regTag, rowLink, td, th, thead, tr } from "../ui";
 import { requireClubAdmin } from "@/lib/auth/requireClubAdmin";
 import { applyClubScope } from "@/lib/db/applyClubScope";
 
@@ -37,6 +37,7 @@ export default async function RidersPage({
     .select(
       `
       id,
+      reg_number,
       first_name,
       last_name,
       full_name,
@@ -56,7 +57,7 @@ export default async function RidersPage({
 
   if (q) {
     query = query.or(
-      `first_name.ilike.%${q}%,last_name.ilike.%${q}%,full_name.ilike.%${q}%`
+      `first_name.ilike.%${q}%,last_name.ilike.%${q}%,full_name.ilike.%${q}%,reg_number.ilike.%${q}%`
     );
   }
 
@@ -81,7 +82,7 @@ export default async function RidersPage({
       />
 
       <form method="get" className="flex flex-wrap items-end gap-3">
-        <input name="q" placeholder="Buscar nombre…" defaultValue={q} className={input + " w-56"} />
+        <input name="q" placeholder="Buscar nombre o J####…" defaultValue={q} className={input + " w-56"} />
         <select name="status" defaultValue={status} className={input + " w-40"}>
           <option value="">Todos los estatus</option>
           <option value="active">Activo</option>
@@ -111,6 +112,7 @@ export default async function RidersPage({
             <table className="w-full text-sm">
               <thead>
                 <tr className={thead}>
+                  <th className={th}>Reg.</th>
                   <th className={th}>Nombre</th>
                   {isAdmin ? <th className={th}>Club</th> : null}
                   <th className={th}>Correo</th>
@@ -120,6 +122,7 @@ export default async function RidersPage({
               <tbody>
                 {[...riders].sort(byName(riderName)).map((r: any) => (
                   <tr key={r.id} className={tr + " hover:bg-slate-50 dark:hover:bg-slate-800/50"}>
+                    <td className={td + " " + regTag}>{r.reg_number ?? "—"}</td>
                     <td className={td}>
                       <Link href={`/club/riders/${r.id}`} className={rowLink}>
                         {riderName(r)}

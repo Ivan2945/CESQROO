@@ -58,7 +58,7 @@ export default async function HorseDetailPage({ params }: { params: Promise<{ id
 
   let horseQuery = supabase
     .from("horses")
-    .select("id, club_id, name, sex, birth_year, microchip, notes, status")
+    .select("id, club_id, reg_number, name, sex, birth_year, microchip, notes, status")
     .eq("id", horseId)
     .single();
 
@@ -122,7 +122,7 @@ export default async function HorseDetailPage({ params }: { params: Promise<{ id
   const today = todayISO();
   const in30 = addDaysISO(30);
 
-  const subtitle = [horse.sex, horse.birth_year ? `Nac. ${horse.birth_year}` : null, horse.microchip ? `Chip ${horse.microchip}` : null]
+  const subtitle = [horse.reg_number, horse.sex, horse.birth_year ? `Nac. ${horse.birth_year}` : null, horse.microchip ? `Chip ${horse.microchip}` : null]
     .filter(Boolean)
     .join(" · ");
 
@@ -160,7 +160,15 @@ export default async function HorseDetailPage({ params }: { params: Promise<{ id
             <Field label="Año de nacimiento">
               <input defaultValue={horse.birth_year ?? ""} name="birth_year" type="number" className={input} />
             </Field>
-            <Field label="Microchip" className="sm:col-span-2">
+            <Field label="No. de registro">
+              <input
+                defaultValue={horse.reg_number ?? ""}
+                name="reg_number"
+                readOnly={!isAdmin}
+                className={input + " font-mono" + (isAdmin ? "" : " cursor-not-allowed opacity-70")}
+              />
+            </Field>
+            <Field label="Microchip">
               <input defaultValue={horse.microchip ?? ""} name="microchip" className={input} />
             </Field>
             <Field label="Notas" className="sm:col-span-2">

@@ -94,16 +94,23 @@ export async function updateHorseAction(horseId: string, formData: FormData) {
   const microchip = getText(formData, "microchip") || null;
   const notes = getText(formData, "notes") || null;
   const status = getText(formData, "status") || "active";
+  const reg = getText(formData, "reg_number").toUpperCase();
 
   if (!name) throw new Error("name is required.");
 
+  const patch: Record<string, string | number | null> = { name, sex, birth_year, microchip, notes, status };
+  if (profile.role === "admin" && reg) {
+    if (!/^C\d{4,}$/.test(reg)) throw new Error("El número de registro debe ser C seguido de al menos 4 dígitos (ej. C0001).");
+    patch.reg_number = reg;
+  }
+
   const { error } = await supabase
     .from("horses")
-    .update({ name, sex, birth_year, microchip, notes, status })
+    .update(patch)
     .eq("id", horseId)
     .eq("club_id", club_id);
 
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(/horses_reg_number_key/.test(error.message) ? "Ese número de registro ya está asignado a otro caballo." : error.message);
 
   revalidatePath(`/club/horses/${horseId}`);
   revalidatePath("/club/horses");

@@ -52,7 +52,7 @@ export default async function CogginsPage({ searchParams }: { searchParams?: Pro
   const today = todayISO();
   const in30 = addDaysISO(30);
 
-  let hq = supabase.from("horses").select("id, name, microchip, status, club_id, clubs:club_id ( name )").order("name", { ascending: true });
+  let hq = supabase.from("horses").select("id, reg_number, name, microchip, status, club_id, clubs:club_id ( name )").order("name", { ascending: true });
   hq = applyClubScope(hq, profile, clubId);
   if (clubFilter) hq = hq.eq("club_id", clubFilter);
 
@@ -83,7 +83,7 @@ export default async function CogginsPage({ searchParams }: { searchParams?: Pro
 
   const visible = rows
     .filter((r) => !estado || r.status === estado)
-    .filter((r) => !q || String(r.h.name ?? "").toLowerCase().includes(q) || String(r.h.microchip ?? "").includes(q))
+    .filter((r) => !q || String(r.h.name ?? "").toLowerCase().includes(q) || String(r.h.microchip ?? "").includes(q) || String(r.h.reg_number ?? "").toLowerCase().includes(q))
     .sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status) || (a.t?.expires_on ?? "").localeCompare(b.t?.expires_on ?? "") || String(a.h.name).localeCompare(String(b.h.name)));
 
   const link = (next: Partial<SP>) => {
@@ -216,7 +216,7 @@ export default async function CogginsPage({ searchParams }: { searchParams?: Pro
                         <Link href={`/club/horses/${h.id}`} className={rowLink}>
                           {h.name}
                         </Link>
-                        {h.microchip ? <div className="font-mono text-xs text-slate-500 dark:text-slate-400">{h.microchip}</div> : null}
+                        <div className="font-mono text-xs text-slate-500 dark:text-slate-400">{[h.reg_number, h.microchip].filter(Boolean).join(" · ")}</div>
                       </td>
                       {showClub ? <td className={td}>{h.clubs?.name ?? "—"}</td> : null}
                       <td className={td + " whitespace-nowrap"}>{fmtDate(t?.test_date)}</td>

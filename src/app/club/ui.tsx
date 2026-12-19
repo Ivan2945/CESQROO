@@ -18,6 +18,7 @@ export const th = "py-2 pr-3 font-semibold";
 export const tr = "border-b border-slate-100 dark:border-slate-800";
 export const td = "py-2.5 pr-3";
 export const rowLink = "font-semibold text-blue-700 hover:underline dark:text-blue-400";
+export const regTag = "font-mono text-xs font-semibold text-slate-500 dark:text-slate-400";
 
 const STATUS: Record<string, { text: string; cls: string }> = {
   active: { text: "Activo", cls: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300" },

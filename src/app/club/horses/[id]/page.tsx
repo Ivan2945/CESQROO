@@ -1,3 +1,4 @@
+import { byName, riderName } from "@/lib/names";
 import Link from "next/link";
 import { requireClubAdmin } from "@/lib/auth/requireClubAdmin";
 import { applyClubScope } from "@/lib/db/applyClubScope";
@@ -36,6 +37,7 @@ type RiderRow = {
   id: string;
   first_name: string;
   last_name: string;
+  full_name: string | null;
   status: string | null;
 };
 
@@ -79,7 +81,7 @@ export default async function HorseDetailPage({ params }: { params: Promise<{ id
 
   let linkedRidersQuery = supabase
     .from("riders")
-    .select("id, first_name, last_name, status")
+    .select("id, first_name, last_name, full_name, status")
     .in("id", riderIds.length ? riderIds : ["00000000-0000-0000-0000-000000000000"])
     .order("last_name", { ascending: true });
 
@@ -95,7 +97,7 @@ export default async function HorseDetailPage({ params }: { params: Promise<{ id
 
   let allRidersQuery = supabase
     .from("riders")
-    .select("id, first_name, last_name, status")
+    .select("id, first_name, last_name, full_name, status")
     .order("last_name", { ascending: true });
 
   allRidersQuery = applyClubScope(allRidersQuery, profile, clubId);
@@ -104,7 +106,7 @@ export default async function HorseDetailPage({ params }: { params: Promise<{ id
   if (allRErr) throw new Error(allRErr.message);
 
   const linkedSet = new Set(riderIds);
-  const availableRiders = ((allRiders ?? []) as RiderRow[]).filter((r) => !linkedSet.has(r.id) && r.status === "active");
+  const availableRiders = ((allRiders ?? []) as RiderRow[]).filter((r) => !linkedSet.has(r.id) && r.status === "active").sort(byName(riderName));
 
   let testsQuery = supabase
     .from("horse_tests")
@@ -183,7 +185,7 @@ export default async function HorseDetailPage({ params }: { params: Promise<{ id
                     <div className="min-w-0">
                       {r ? (
                         <Link href={`/club/riders/${r.id}`} className={rowLink}>
-                          {r.first_name} {r.last_name}
+                          {riderName(r)}
                         </Link>
                       ) : (
                         <span className="font-mono text-xs">{l.rider_id}</span>
@@ -216,7 +218,7 @@ export default async function HorseDetailPage({ params }: { params: Promise<{ id
               <option value="">Seleccione jinete…</option>
               {availableRiders.map((r) => (
                 <option key={r.id} value={r.id}>
-                  {r.last_name}, {r.first_name}
+                  {riderName(r)}
                 </option>
               ))}
             </select>

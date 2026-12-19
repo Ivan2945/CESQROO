@@ -1,3 +1,4 @@
+import { riderName } from "@/lib/names";
 import Link from "next/link";
 import { requireClubAdmin } from "@/lib/auth/requireClubAdmin";
 import { applyClubScope } from "@/lib/db/applyClubScope";
@@ -34,7 +35,7 @@ export default async function RiderDetailPage({ params }: { params: Promise<{ id
 
   let riderQuery = supabase
     .from("riders")
-    .select("id, club_id, first_name, last_name, email, phone, rider_number, status")
+    .select("id, club_id, first_name, last_name, full_name, email, phone, rider_number, status")
     .eq("id", riderId)
     .single();
 
@@ -92,7 +93,7 @@ export default async function RiderDetailPage({ params }: { params: Promise<{ id
       <PageHeader
         title={
           <span className="flex flex-wrap items-center gap-3">
-            {rider.first_name} {rider.last_name}
+            {riderName(rider)}
             <StatusBadge status={rider.status} />
           </span>
         }

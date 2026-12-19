@@ -1,5 +1,6 @@
 "use client";
 
+import { byName, riderName } from "@/lib/names";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { normalizeConfig, selectableSectionsUnion, daysOfferingSection, type EventConfig } from "@/lib/events/config";
@@ -43,14 +44,14 @@ export function EditEntryButton({ entry, eventId, slug, config: rawConfig, curre
   const [renameRecord, setRenameRecord] = useState(true);
 
   // Load the directory of riders/horses/clubs for the typeahead (once, when opened).
-  const [riders, setRiders] = useState<{ id: string; first_name: string; last_name: string }[]>([]);
+  const [riders, setRiders] = useState<{ id: string; first_name: string; last_name: string; full_name?: string | null }[]>([]);
   const [horses, setHorses] = useState<{ id: string; name: string }[]>([]);
   const [clubs, setClubs] = useState<{ id: string; name: string }[]>([]);
   useEffect(() => {
     if (!open || riders.length) return;
     fetch(`/api/events/${slug}/roster`).then((r) => r.json()).then((d) => { setRiders(d.riders ?? []); setHorses(d.horses ?? []); setClubs(d.clubs ?? []); }).catch(() => {});
   }, [open, slug, riders.length]);
-  const riderItems = useMemo(() => riders.map((r) => ({ id: r.id, label: `${r.last_name}, ${r.first_name}` })), [riders]);
+  const riderItems = useMemo(() => riders.map((r) => ({ id: r.id, label: riderName(r) })).sort(byName((x) => x.label)), [riders]);
   const horseItems = useMemo(() => horses.map((h) => ({ id: h.id, label: h.name })), [horses]);
 
   // Configured sections for the height (union across days), plus Training/FC.

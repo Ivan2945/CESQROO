@@ -27,6 +27,7 @@ export type RosterRider = {
   id: string;
   first_name: string;
   last_name: string;
+  full_name?: string | null;
 };
 
 export type RosterHorse = {

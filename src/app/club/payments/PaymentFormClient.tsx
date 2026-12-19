@@ -1,10 +1,11 @@
 "use client";
 
+import { riderName } from "@/lib/names";
 import { useMemo, useState } from "react";
 
 type Club = { id: string; name: string };
 type Season = { id: string; label: string };
-type Rider = { id: string; club_id: string; first_name: string | null; last_name: string | null; status?: string | null };
+type Rider = { id: string; club_id: string; first_name: string | null; last_name: string | null; full_name?: string | null; status?: string | null };
 
 const field =
   "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-600 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100";
@@ -26,7 +27,7 @@ export default function PaymentFormClient(props: {
       props.riders
         .filter((r) => r.club_id === clubId)
         .sort((a, b) =>
-          `${a.last_name ?? ""} ${a.first_name ?? ""}`.localeCompare(`${b.last_name ?? ""} ${b.first_name ?? ""}`, "es")
+          riderName(a).localeCompare(riderName(b), "es")
         ),
     [clubId, props.riders]
   );
@@ -77,7 +78,7 @@ export default function PaymentFormClient(props: {
           <option value="">{clubId ? "Sin jinete (pago de club)" : "Elegir club primero…"}</option>
           {ridersForClub.map((r) => (
             <option key={r.id} value={r.id}>
-              {`${r.last_name ?? ""}${r.last_name ? ", " : ""}${r.first_name ?? ""}`.trim() || r.id}
+              {riderName(r) || r.id}
               {r.status ? ` (${r.status})` : ""}
             </option>
           ))}

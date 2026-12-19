@@ -1,3 +1,4 @@
+import { byName, riderName } from "@/lib/names";
 import Link from "next/link";
 import { NoClub, PageHeader, StatusBadge, card, ghost, input, muted, page, primary, rowLink, td, th, thead, tr } from "../ui";
 import { requireClubAdmin } from "@/lib/auth/requireClubAdmin";
@@ -38,6 +39,7 @@ export default async function RidersPage({
       id,
       first_name,
       last_name,
+      full_name,
       email,
       status,
       created_at,
@@ -54,7 +56,7 @@ export default async function RidersPage({
 
   if (q) {
     query = query.or(
-      `first_name.ilike.%${q}%,last_name.ilike.%${q}%`
+      `first_name.ilike.%${q}%,last_name.ilike.%${q}%,full_name.ilike.%${q}%`
     );
   }
 
@@ -116,11 +118,11 @@ export default async function RidersPage({
                 </tr>
               </thead>
               <tbody>
-                {riders.map((r: any) => (
+                {[...riders].sort(byName(riderName)).map((r: any) => (
                   <tr key={r.id} className={tr + " hover:bg-slate-50 dark:hover:bg-slate-800/50"}>
                     <td className={td}>
                       <Link href={`/club/riders/${r.id}`} className={rowLink}>
-                        {r.last_name}, {r.first_name}
+                        {riderName(r)}
                       </Link>
                     </td>
                     {isAdmin ? <td className={td}>{r.clubs?.name ?? "—"}</td> : null}

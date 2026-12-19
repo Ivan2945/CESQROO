@@ -1,3 +1,4 @@
+import { byName, riderName } from "@/lib/names";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireClubAdmin } from "@/lib/auth/requireClubAdmin";
@@ -32,13 +33,13 @@ export default async function ClubDetailPage({ params }: { params: Promise<{ id:
   if (!club) notFound();
 
   const [ridersRes, horsesRes, testsRes, usersRes] = await Promise.all([
-    supabaseAdmin.from("riders").select("id, first_name, last_name, status").eq("club_id", id).order("last_name", { ascending: true }),
+    supabaseAdmin.from("riders").select("id, first_name, last_name, full_name, status").eq("club_id", id),
     supabaseAdmin.from("horses").select("id, name, status").eq("club_id", id).order("name", { ascending: true }),
     supabaseAdmin.from("horse_tests").select("horse_id, test_date, expires_on, result").eq("club_id", id),
     supabaseAdmin.from("profiles").select("user_id, name, role").eq("club_id", id),
   ]);
 
-  const riders = (ridersRes.data ?? []) as { id: string; first_name: string; last_name: string; status: string | null }[];
+  const riders = ((ridersRes.data ?? []) as { id: string; first_name: string; last_name: string; full_name: string | null; status: string | null }[]).sort(byName(riderName));
   const horses = (horsesRes.data ?? []) as { id: string; name: string; status: string | null }[];
   const users = (usersRes.data ?? []) as { user_id: string; name: string | null; role: string }[];
   const latest = latestByHorse((testsRes.data ?? []) as { horse_id: string; test_date: string; expires_on: string; result: string | null }[]);
@@ -119,7 +120,7 @@ export default async function ClubDetailPage({ params }: { params: Promise<{ id:
                 {riders.map((r) => (
                   <li key={r.id} className="flex items-center justify-between gap-2 py-2">
                     <Link href={`/club/riders/${r.id}`} className={rowLink}>
-                      {r.last_name}, {r.first_name}
+                      {riderName(r)}
                     </Link>
                     <StatusBadge status={r.status} />
                   </li>

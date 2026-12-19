@@ -1,4 +1,5 @@
 "use client";
+import { byName, riderName } from "@/lib/names";
 import { eventPath } from "@/lib/events/slug";
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -201,7 +202,7 @@ export default function SignupClient({ slug, extemp = false }: { slug: string; e
     );
   }
   const riderItems = useMemo(
-    () => riders.map((r) => ({ id: r.id, label: `${r.last_name}, ${r.first_name}` })),
+    () => riders.map((r) => ({ id: r.id, label: riderName(r) })).sort(byName((x) => x.label)),
     [riders]
   );
   const horseItems = useMemo(() => horses.map((h) => ({ id: h.id, label: h.name })), [horses]);

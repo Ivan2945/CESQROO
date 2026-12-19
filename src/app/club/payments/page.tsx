@@ -43,7 +43,7 @@ export default async function ClubPaymentsPage({ searchParams }: { searchParams?
   );
 
   const { data: riders } = isAdmin
-    ? await supabaseAdmin.from("riders").select("id, club_id, first_name, last_name, status")
+    ? await supabaseAdmin.from("riders").select("id, club_id, first_name, last_name, full_name, status")
     : { data: [] };
 
   const qs = (patch: Partial<Record<"season" | "club", string | null>>) => {
@@ -207,7 +207,7 @@ export default async function ClubPaymentsPage({ searchParams }: { searchParams?
           <h3 className="mb-3 font-semibold text-slate-900 dark:text-white">Registrar pago</h3>
           <PaymentFormClient
             clubs={clubs}
-            riders={(riders ?? []) as { id: string; club_id: string; first_name: string | null; last_name: string | null; status?: string | null }[]}
+            riders={(riders ?? []) as { id: string; club_id: string; first_name: string | null; last_name: string | null; full_name: string | null; status?: string | null }[]}
             seasons={seasons.map((s) => ({ id: s.id, label: `${s.series_name} ${s.season}` }))}
             seasonId={season?.id ?? null}
             clubId={activeClub}

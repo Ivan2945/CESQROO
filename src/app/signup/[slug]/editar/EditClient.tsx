@@ -1,4 +1,5 @@
 "use client";
+import { byName, riderName } from "@/lib/names";
 import { eventPath } from "@/lib/events/slug";
 
 import { useEffect, useMemo, useState } from "react";
@@ -91,7 +92,7 @@ export default function EditClient({ slug }: { slug: string }) {
   const config = normalizeConfig(event?.config);
 
   const riderItems = useMemo(
-    () => riders.map((r) => ({ id: r.id, label: `${r.last_name}, ${r.first_name}` })),
+    () => riders.map((r) => ({ id: r.id, label: riderName(r) })).sort(byName((x) => x.label)),
     [riders]
   );
   const horseItems = useMemo(() => horses.map((h) => ({ id: h.id, label: h.name })), [horses]);

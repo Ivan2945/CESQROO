@@ -280,7 +280,7 @@ export type BulkItem = {
 
 export type BulkResult = { rider: string; ok: boolean; message: string; newRider: boolean; newHorses: number; horses: number };
 
-export async function bulkRegisterAction(input: { seasonId: string; clubId?: string | null; items: BulkItem[] }): Promise<ActionResult<BulkResult[]>> {
+export async function bulkRegisterAction(input: { seasonId: string; clubId?: string | null; items: BulkItem[]; registeredOn?: string | null }): Promise<ActionResult<BulkResult[]>> {
   try {
     const ctx = await context();
     const clubId = ctx.isAdmin ? input.clubId ?? null : ctx.clubId;
@@ -358,7 +358,7 @@ export async function bulkRegisterAction(input: { seasonId: string; clubId?: str
         if (existing?.status === "active") {
           membershipId = existing.id as string;
         } else {
-          const reg = await registerMemberAction({ seasonId: season.id, clubId, riderId, horseId: horseList[0] ?? null });
+          const reg = await registerMemberAction({ seasonId: season.id, clubId, riderId, horseId: horseList[0] ?? null, registeredOn: input.registeredOn ?? null });
           if (!reg || !reg.ok) throw new Error(reg?.message ?? "No se pudo inscribir.");
           const { data: m } = await supabaseAdmin
             .from("circuit_memberships")

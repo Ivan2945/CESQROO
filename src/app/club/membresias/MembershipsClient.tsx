@@ -8,7 +8,7 @@ import type { TestStatus } from "../ui";
 import BulkSignup from "./BulkSignup";
 import {
   addHorseAction,
-  registerMemberAction,
+  bulkRegisterAction,
   removeHorseAction,
   saveSeasonAction,
   setMembershipStatusAction,
@@ -61,6 +61,8 @@ export default function MembershipsClient({
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [riderId, setRiderId] = useState("");
   const [horseId, setHorseId] = useState("");
+  const [newRider, setNewRider] = useState("");
+  const [newHorse, setNewHorse] = useState("");
   const [registeredOn, setRegisteredOn] = useState("");
   const [showCancelled, setShowCancelled] = useState(false);
 
@@ -175,6 +177,7 @@ export default function MembershipsClient({
                 <span>Jinete</span>
                 <select className={input} style={{ minWidth: 220 }} value={riderId} onChange={(e) => setRiderId(e.target.value)}>
                   <option value="">Seleccione…</option>
+                  <option value="__new__">+ Crear jinete nuevo…</option>
                   {availableRiders.map((r) => (
                     <option key={r.id} value={r.id}>
                       {r.name}
@@ -182,10 +185,17 @@ export default function MembershipsClient({
                   ))}
                 </select>
               </label>
+              {riderId === "__new__" ? (
+                <label className={label}>
+                  <span>Nombre completo del jinete</span>
+                  <input className={input} style={{ minWidth: 220 }} autoFocus value={newRider} onChange={(e) => setNewRider(e.target.value)} />
+                </label>
+              ) : null}
               <label className={label}>
                 <span>Caballo (opcional)</span>
                 <select className={input} style={{ minWidth: 220 }} value={horseId} onChange={(e) => setHorseId(e.target.value)}>
                   <option value="">Sin caballo</option>
+                  <option value="__new__">+ Crear caballo nuevo…</option>
                   {roster.horses.map((h) => (
                     <option key={h.id} value={h.id}>
                       {h.name}
@@ -193,6 +203,12 @@ export default function MembershipsClient({
                   ))}
                 </select>
               </label>
+              {horseId === "__new__" ? (
+                <label className={label}>
+                  <span>Nombre del caballo</span>
+                  <input className={input} style={{ minWidth: 200 }} value={newHorse} onChange={(e) => setNewHorse(e.target.value)} />
+                </label>
+              ) : null}
               {isAdmin ? (
                 <label className={label}>
                   <span>Fecha de registro</span>
@@ -201,13 +217,33 @@ export default function MembershipsClient({
               ) : null}
               <button
                 className={primary}
-                disabled={busy || !riderId}
+                disabled={busy || !riderId || (riderId === "__new__" && !newRider.trim()) || (horseId === "__new__" && !newHorse.trim())}
                 onClick={() =>
                   run(
-                    () => registerMemberAction({ seasonId: season.id, clubId, riderId, horseId: horseId || null, registeredOn: registeredOn || null }),
+                    async () => {
+                      const res = await bulkRegisterAction({
+                        seasonId: season.id,
+                        clubId,
+                        registeredOn: registeredOn || null,
+                        items: [
+                          {
+                            riderId: riderId === "__new__" ? null : riderId,
+                            riderName: riderId === "__new__" ? newRider.trim() : null,
+                            horses: horseId ? [horseId === "__new__" ? { horseName: newHorse.trim() } : { horseId }] : [],
+                          },
+                        ],
+                      });
+                      if (!res || !res.ok) return res;
+                      const r = res.data[0];
+                      return r?.ok
+                        ? { ok: true, message: `Inscrito${r.newRider ? " · jinete creado" : ""}${r.newHorses ? " · caballo creado" : ""}.` }
+                        : { ok: false, message: r?.message ?? "Error al inscribir." };
+                    },
                     () => {
                       setRiderId("");
                       setHorseId("");
+                      setNewRider("");
+                      setNewHorse("");
                       setRegisteredOn("");
                     }
                   )

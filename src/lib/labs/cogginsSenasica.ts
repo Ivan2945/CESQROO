@@ -141,6 +141,8 @@ export function parseSenasicaCoggins(text: string): ParsedCoggins[] {
     const firstLine = post.replace(/^\s+/, "").split(/\r?\n/)[0] ?? "";
     const namePart = (isVariantA ? firstLine.split(",")[0] : firstLine.split(/;|\b(?:MICRO)?CHIP\b/i)[0])
       .split(/\s\d{3}\s*-\s|An[aá]lisis|M[eé]todo|Clave\s+Interna/i)[0]
+      .split(/[,;]?\s*\b(?:color|colou?r|pelaje|tubo|sexo|raza|edad|reg(?:istro)?\.?|n[uú]m(?:ero)?\.?)\s*[:.]/i)[0]
+      .replace(/,\s*$/, "")
       .slice(0, 80);
     const name = namePart.replace(/[\s.,;:\-]+$/g, "").replace(/\s+/g, " ").trim() || null;
 
@@ -168,7 +170,7 @@ export function parseSenasicaCoggins(text: string): ParsedCoggins[] {
     }
 
     const sexM = pre.match(/Sexo\s*[:;.]?\s*([A-Za-zÁÉÍÓÚáéíóú]+)/i);
-    const ageM = pre.match(/Edad\s*[:;.]?\s*(\d{1,2})\s*a/i);
+    const ageM = pre.match(/Edad\s*[:;.]?\s*(\d{1,2})\b/i);
     const breedM = pre.match(/Raza\s*[:;.]?\s*([^\n]+)/i);
     const breed = breedM ? breedM[1].split(/\s{2,}|Especie/i)[0].trim() || null : null;
 

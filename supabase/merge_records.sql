@@ -1,0 +1,142 @@
+create or replace function public.recalc_membership_horse_fees(p_membership uuid)
+returns void
+language sql
+as $$
+  with fee as (
+    select s.extra_horse_fee_mxn as extra
+    from public.circuit_memberships m
+    join public.circuit_seasons s on s.id = m.season_id
+    where m.id = p_membership
+  ),
+  ranked as (
+    select id, row_number() over (order by created_at, id) as rn
+    from public.circuit_membership_horses
+    where membership_id = p_membership and status = 'active'
+  )
+  update public.circuit_membership_horses h
+  set is_included = (r.rn = 1),
+      fee_mxn = case when r.rn = 1 then 0 else (select extra from fee) end
+  from ranked r
+  where h.id = r.id;
+$$;
+
+create or replace function public.merge_club_horses(p_keep uuid, p_dup uuid)
+returns jsonb
+language plpgsql
+as $$
+declare
+  t record;
+  o_t record;
+  m record;
+  v_keep record;
+  v_dup record;
+begin
+  if p_keep = p_dup then raise exception 'Seleccione dos caballos distintos.'; end if;
+  select * into v_keep from public.horses where id = p_keep;
+  if not found then raise exception 'Caballo a conservar no encontrado.'; end if;
+  select * into v_dup from public.horses where id = p_dup;
+  if not found then raise exception 'Caballo duplicado no encontrado.'; end if;
+
+  for t in select * from public.horse_tests where horse_id = p_dup loop
+    select * into o_t from public.horse_tests
+    where horse_id = p_keep and test_type = t.test_type
+    order by test_date desc limit 1;
+    if not found then
+      update public.horse_tests set horse_id = p_keep, club_id = v_keep.club_id where id = t.id;
+    elsif t.test_date > o_t.test_date then
+      delete from public.horse_tests where id = o_t.id;
+      update public.horse_tests set horse_id = p_keep, club_id = v_keep.club_id where id = t.id;
+    else
+      delete from public.horse_tests where id = t.id;
+    end if;
+  end loop;
+
+  if to_regclass('public.horse_tests_archive') is not null then
+    execute 'update public.horse_tests_archive set horse_id = $1 where horse_id = $2' using p_keep, p_dup;
+  end if;
+
+  update public.rider_horses r set horse_id = p_keep
+  where r.horse_id = p_dup
+    and not exists (select 1 from public.rider_horses x where x.club_id = r.club_id and x.rider_id = r.rider_id and x.horse_id = p_keep);
+  delete from public.rider_horses where horse_id = p_dup;
+
+  for m in select distinct membership_id from public.circuit_membership_horses where horse_id = p_dup loop
+    update public.circuit_membership_horses h set horse_id = p_keep
+    where h.horse_id = p_dup and h.membership_id = m.membership_id
+      and not exists (select 1 from public.circuit_membership_horses x where x.membership_id = m.membership_id and x.horse_id = p_keep);
+    delete from public.circuit_membership_horses where horse_id = p_dup and membership_id = m.membership_id;
+    perform public.recalc_membership_horse_fees(m.membership_id);
+  end loop;
+
+  update public.show_horses set circuit_horse_id = p_keep where circuit_horse_id = p_dup;
+  update public.catalog_review set target_id = p_keep where kind = 'horse' and target_id = p_dup;
+  update public.horse_tests_ocr_staging set horse_id = p_keep where horse_id = p_dup;
+
+  update public.horses set
+    microchip = coalesce(nullif(microchip, ''), v_dup.microchip),
+    sex = coalesce(nullif(sex, ''), v_dup.sex),
+    birth_year = coalesce(birth_year, v_dup.birth_year),
+    notes = coalesce(nullif(notes, ''), v_dup.notes)
+  where id = p_keep;
+
+  delete from public.horses where id = p_dup;
+  return jsonb_build_object('kept', v_keep.name, 'merged', v_dup.name);
+end;
+$$;
+
+create or replace function public.merge_club_riders(p_keep uuid, p_dup uuid)
+returns jsonb
+language plpgsql
+as $$
+declare
+  dm record;
+  km record;
+  v_keep record;
+  v_dup record;
+begin
+  if p_keep = p_dup then raise exception 'Seleccione dos jinetes distintos.'; end if;
+  select * into v_keep from public.riders where id = p_keep;
+  if not found then raise exception 'Jinete a conservar no encontrado.'; end if;
+  select * into v_dup from public.riders where id = p_dup;
+  if not found then raise exception 'Jinete duplicado no encontrado.'; end if;
+
+  update public.rider_horses r set rider_id = p_keep
+  where r.rider_id = p_dup
+    and not exists (select 1 from public.rider_horses x where x.club_id = r.club_id and x.horse_id = r.horse_id and x.rider_id = p_keep);
+  delete from public.rider_horses where rider_id = p_dup;
+
+  for dm in select * from public.circuit_memberships where rider_id = p_dup loop
+    select * into km from public.circuit_memberships where rider_id = p_keep and season_id = dm.season_id;
+    if not found then
+      update public.circuit_memberships set rider_id = p_keep where id = dm.id;
+    else
+      update public.circuit_membership_horses h set membership_id = km.id
+      where h.membership_id = dm.id
+        and not exists (select 1 from public.circuit_membership_horses x where x.membership_id = km.id and x.horse_id = h.horse_id);
+      delete from public.circuit_membership_horses where membership_id = dm.id;
+      if dm.status = 'active' and km.status <> 'active' then
+        update public.circuit_memberships set status = 'active', registered_on = least(km.registered_on, dm.registered_on) where id = km.id;
+      elsif dm.status = 'active' then
+        update public.circuit_memberships set registered_on = least(km.registered_on, dm.registered_on) where id = km.id;
+      end if;
+      delete from public.circuit_memberships where id = dm.id;
+      perform public.recalc_membership_horse_fees(km.id);
+    end if;
+  end loop;
+
+  update public.show_riders set circuit_rider_id = p_keep where circuit_rider_id = p_dup;
+  update public.catalog_review set target_id = p_keep where kind = 'rider' and target_id = p_dup;
+
+  update public.riders set
+    email = coalesce(nullif(email, ''), v_dup.email),
+    phone = coalesce(nullif(phone, ''), v_dup.phone)
+  where id = p_keep;
+
+  delete from public.riders where id = p_dup;
+  return jsonb_build_object('kept', coalesce(v_keep.full_name, v_keep.first_name || ' ' || v_keep.last_name), 'merged', coalesce(v_dup.full_name, v_dup.first_name || ' ' || v_dup.last_name));
+end;
+$$;
+
+revoke all on function public.merge_club_horses(uuid, uuid) from public, anon, authenticated;
+revoke all on function public.merge_club_riders(uuid, uuid) from public, anon, authenticated;
+revoke all on function public.recalc_membership_horse_fees(uuid) from public, anon, authenticated;

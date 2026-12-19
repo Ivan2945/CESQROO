@@ -1,3 +1,4 @@
+import MergeSelection from "../MergeSelection";
 import { currentInscritos } from "@/lib/memberships/inscritos";
 import { byName, riderName } from "@/lib/names";
 import Link from "next/link";
@@ -108,12 +109,14 @@ export default async function RidersPage({
         </Link>
       </form>
 
+      <MergeSelection kind="rider" enabled={isAdmin}>
       <section className={card}>
         {riders?.length ? (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className={thead}>
+                  {isAdmin ? <th className={th + " w-6"}></th> : null}
                   <th className={th}>Reg.</th>
                   <th className={th}>Nombre</th>
                   {isAdmin ? <th className={th}>Club</th> : null}
@@ -124,6 +127,11 @@ export default async function RidersPage({
               <tbody>
                 {[...riders].sort(byName(riderName)).map((r: any) => (
                   <tr key={r.id} className={tr + " hover:bg-slate-50 dark:hover:bg-slate-800/50"}>
+                    {isAdmin ? (
+                      <td className={td}>
+                        <input type="checkbox" className="accent-blue-600" data-merge-id={r.id} data-merge-reg={r.reg_number ?? ""} data-merge-label={`${riderName(r)}${r.reg_number ? ` (${r.reg_number})` : ""}${r.clubs?.name ? ` · ${r.clubs.name}` : ""}`} />
+                      </td>
+                    ) : null}
                     <td className={td + " " + regTag}>{r.reg_number ?? "—"}</td>
                     <td className={td}>
                       <Link href={`/club/riders/${r.id}`} className={rowLink}>
@@ -145,6 +153,7 @@ export default async function RidersPage({
           <p className={muted}>No hay jinetes.</p>
         )}
       </section>
+      </MergeSelection>
     </div>
   );
 }

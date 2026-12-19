@@ -83,12 +83,46 @@ export default function ReviewClient({
     });
   }
 
+  function autoPick(it: ReviewItem) {
+    if (it.targetId) return "";
+    const c = it.candidates.filter((x) => x !== it.targetId);
+    return c.length === 1 ? c[0] : "";
+  }
+
+  function chosen(it: ReviewItem) {
+    return choice[it.id] ?? autoPick(it);
+  }
+
   function confirm(ids: string[]) {
-    start(async () => done(await confirmReviewsAction(ids)));
+    const byId = new Map(items.map((i) => [i.id, i]));
+    const plain: string[] = [];
+    const moves: { id: string; target: string }[] = [];
+    for (const id of ids) {
+      const it = byId.get(id);
+      if (!it) continue;
+      const t = chosen(it);
+      if (t && t !== it.targetId) moves.push({ id, target: t });
+      else if (it.targetId) plain.push(id);
+    }
+    start(async () => {
+      let n = 0;
+      const errors: string[] = [];
+      if (plain.length) {
+        const res = await confirmReviewsAction(plain);
+        if (res.ok) n += res.data;
+        else errors.push(res.message);
+      }
+      for (const m of moves) {
+        const res = await relinkReviewAction(m.id, m.target);
+        if (res.ok) n += 1;
+        else if (!res.message.includes("ya fue revisado")) errors.push(res.message);
+      }
+      done(errors.length ? { ok: n > 0, message: `${n} conectados · ${errors.length} con error: ${errors[0]}` } : { ok: true, message: `${n} conectados.` });
+    });
   }
 
   async function relink(it: ReviewItem) {
-    const target = choice[it.id];
+    const target = chosen(it);
     if (!target) return;
     setBusy(it.id);
     done(await relinkReviewAction(it.id, target));
@@ -126,7 +160,7 @@ export default function ReviewClient({
     setBusy(null);
   }
 
-  const confirmable = visible.filter((i) => i.targetId);
+  const confirmable = visible.filter((i) => i.targetId || chosen(i));
 
   return (
     <div className="mx-auto max-w-6xl space-y-5 text-slate-900 dark:text-slate-100">
@@ -240,7 +274,7 @@ export default function ReviewClient({
                   {visible.map((it) => (
                     <tr key={it.id} className="border-b border-slate-100 align-top dark:border-slate-800">
                       <td className="py-2.5">
-                        {it.targetId ? (
+                        {it.targetId || chosen(it) ? (
                           <input
                             type="checkbox"
                             className="accent-blue-600"
@@ -277,12 +311,12 @@ export default function ReviewClient({
                           ) : null}
                           <input
                             list={`dl-${it.kind}`}
-                            value={query[it.id] ?? ""}
+                            value={query[it.id] ?? (autoPick(it) ? labelOf(it, autoPick(it)) : "")}
                             onChange={(e) => pickByText(it, e.target.value)}
                             placeholder={it.targetId ? "Buscar en todos los clubes…" : "Buscar a quién conectar…"}
-                            className={input + " w-72 text-xs" + (choice[it.id] ? " border-blue-500" : "")}
+                            className={input + " w-72 text-xs" + (chosen(it) ? " border-blue-500" : "")}
                           />
-                          <button type="button" className={ghost} disabled={!choice[it.id] || busy === it.id || pending} onClick={() => relink(it)}>
+                          <button type="button" className={ghost} disabled={!chosen(it) || busy === it.id || pending} onClick={() => relink(it)}>
                             {it.createdRecord ? "Fusionar" : "Usar"}
                           </button>
                           {!it.createdRecord ? (
@@ -305,7 +339,7 @@ export default function ReviewClient({
                                   onClick={() => pickId(it, c)}
                                   className={
                                     "rounded-full border px-2 py-0.5 text-[11px] font-semibold " +
-                                    (choice[it.id] === c
+                                    (chosen(it) === c
                                       ? "border-blue-600 bg-blue-600 text-white"
                                       : "border-slate-300 text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800")
                                   }

@@ -68,6 +68,39 @@ function titleCase(name: string) {
     .join(" ");
 }
 
+const PAGES_PER_CHUNK = 3;
+const PARALLEL = 3;
+
+async function splitPdf(source: PDFDocument): Promise<Buffer[]> {
+  const total = source.getPageCount();
+  if (total <= PAGES_PER_CHUNK) return [Buffer.from(await source.save())];
+  const chunks: Buffer[] = [];
+  for (let start = 0; start < total; start += PAGES_PER_CHUNK) {
+    const doc = await PDFDocument.create();
+    const idx = Array.from({ length: Math.min(PAGES_PER_CHUNK, total - start) }, (_, i) => start + i);
+    for (const page of await doc.copyPages(source, idx)) doc.addPage(page);
+    chunks.push(Buffer.from(await doc.save()));
+  }
+  return chunks;
+}
+
+async function ocrInChunks(buffer: Buffer, source: PDFDocument | null, filename: string, apiKey: string) {
+  const chunks = source ? await splitPdf(source).catch(() => [buffer]) : [buffer];
+  const results: { text: string; pagesRead: number }[] = new Array(chunks.length);
+  for (let i = 0; i < chunks.length; i += PARALLEL) {
+    const batch = chunks.slice(i, i + PARALLEL);
+    const out = await Promise.all(
+      batch.map((pdfBuffer, j) =>
+        ocrSpacePdf({ pdfBuffer, filename: chunks.length > 1 ? `p${i + j + 1}-${filename}` : filename, apiKey }).catch((e) => {
+          throw new Error(`No se pudo leer la parte ${i + j + 1} de ${chunks.length}: ${e instanceof Error ? e.message : "error"}`);
+        })
+      )
+    );
+    out.forEach((r, j) => (results[i + j] = r));
+  }
+  return { text: results.map((r) => r.text).join("\n"), pagesRead: results.reduce((n, r) => n + r.pagesRead, 0) };
+}
+
 async function ctx() {
   const c = await requireClubAdmin();
   return c;
@@ -113,19 +146,20 @@ export async function previewCogginsAction(formData: FormData): Promise<Res<Impo
 
     const buffer = Buffer.from(await file.arrayBuffer());
 
-    let pagesTotal: number | null = null;
+    let source: PDFDocument | null = null;
     try {
-      pagesTotal = (await PDFDocument.load(buffer, { ignoreEncryption: true })).getPageCount();
+      source = await PDFDocument.load(buffer, { ignoreEncryption: true });
     } catch {
-      pagesTotal = null;
+      source = null;
     }
+    const pagesTotal = source ? source.getPageCount() : null;
 
     const safeName = file.name.replace(/[^A-Za-z0-9._-]+/g, "_").slice(-80);
     const storagePath = `${clubId}/${Date.now()}-${safeName}`;
     const up = await supabaseAdmin.storage.from(BUCKET).upload(storagePath, buffer, { contentType: "application/pdf", upsert: false });
     if (up.error) return fail(`No se pudo guardar el PDF: ${up.error.message}`);
 
-    const { text, pagesRead } = await ocrSpacePdf({ pdfBuffer: buffer, filename: safeName, apiKey });
+    const { text, pagesRead } = await ocrInChunks(buffer, source, safeName, apiKey);
     const parsed = parseSenasicaCoggins(text);
 
     if (!parsed.length) {

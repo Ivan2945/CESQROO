@@ -30,6 +30,8 @@ declare
   m record;
   v_keep record;
   v_dup record;
+  ks uuid;
+  ds uuid;
 begin
   if p_keep = p_dup then raise exception 'Seleccione dos caballos distintos.'; end if;
   select * into v_keep from public.horses where id = p_keep;
@@ -68,7 +70,17 @@ begin
     perform public.recalc_membership_horse_fees(m.membership_id);
   end loop;
 
-  update public.show_horses set circuit_horse_id = p_keep where circuit_horse_id = p_dup;
+  select id into ks from public.show_horses where circuit_horse_id = p_keep limit 1;
+  for ds in select id from public.show_horses where circuit_horse_id = p_dup loop
+    if ks is null then
+      update public.show_horses set circuit_horse_id = p_keep where id = ds;
+      ks := ds;
+    else
+      update public.event_entries set horse_id = ks, horse_name = (select name from public.show_horses where id = ks) where horse_id = ds;
+      update public.catalog_review set resolved_at = coalesce(resolved_at, now()) where kind = 'horse' and show_id = ds;
+      delete from public.show_horses where id = ds;
+    end if;
+  end loop;
   update public.catalog_review set target_id = p_keep where kind = 'horse' and target_id = p_dup;
   update public.horse_tests_ocr_staging set horse_id = p_keep where horse_id = p_dup;
 
@@ -93,6 +105,8 @@ declare
   km record;
   v_keep record;
   v_dup record;
+  ks uuid;
+  ds uuid;
 begin
   if p_keep = p_dup then raise exception 'Seleccione dos jinetes distintos.'; end if;
   select * into v_keep from public.riders where id = p_keep;
@@ -124,7 +138,24 @@ begin
     end if;
   end loop;
 
-  update public.show_riders set circuit_rider_id = p_keep where circuit_rider_id = p_dup;
+  select id into ks from public.show_riders where circuit_rider_id = p_keep limit 1;
+  for ds in select id from public.show_riders where circuit_rider_id = p_dup loop
+    if ks is null then
+      update public.show_riders set circuit_rider_id = p_keep where id = ds;
+      ks := ds;
+    else
+      update public.event_entries set rider_id = ks,
+        rider_name = (select coalesce(nullif(trim(full_name), ''), trim(coalesce(first_name, '') || ' ' || coalesce(last_name, ''))) from public.show_riders where id = ks)
+      where rider_id = ds;
+      if to_regclass('public.standings_binomio_riders') is not null then
+        update public.standings_binomio_riders b set rider_id = ks
+        where b.rider_id = ds
+          and not exists (select 1 from public.standings_binomio_riders x where x.series_id = b.series_id and x.rider_id = ks);
+      end if;
+      update public.catalog_review set resolved_at = coalesce(resolved_at, now()) where kind = 'rider' and show_id = ds;
+      delete from public.show_riders where id = ds;
+    end if;
+  end loop;
   update public.catalog_review set target_id = p_keep where kind = 'rider' and target_id = p_dup;
 
   update public.riders set
@@ -140,3 +171,46 @@ $$;
 revoke all on function public.merge_club_horses(uuid, uuid) from public, anon, authenticated;
 revoke all on function public.merge_club_riders(uuid, uuid) from public, anon, authenticated;
 revoke all on function public.recalc_membership_horse_fees(uuid) from public, anon, authenticated;
+
+create or replace function public.attach_show_record(p_kind text, p_show uuid, p_target uuid)
+returns text
+language plpgsql
+as $$
+declare
+  existing uuid;
+begin
+  if p_kind = 'horse' then
+    select id into existing from public.show_horses where circuit_horse_id = p_target and id <> p_show limit 1;
+    if existing is null then
+      update public.show_horses set circuit_horse_id = p_target where id = p_show;
+      return 'linked';
+    end if;
+    update public.event_entries set horse_id = existing, horse_name = (select name from public.show_horses where id = existing) where horse_id = p_show;
+    update public.catalog_review set resolved_at = coalesce(resolved_at, now()) where kind = 'horse' and show_id = p_show;
+    delete from public.show_horses where id = p_show;
+    return 'merged';
+  elsif p_kind = 'rider' then
+    select id into existing from public.show_riders where circuit_rider_id = p_target and id <> p_show limit 1;
+    if existing is null then
+      update public.show_riders set circuit_rider_id = p_target where id = p_show;
+      return 'linked';
+    end if;
+    update public.event_entries set rider_id = existing,
+      rider_name = (select coalesce(nullif(trim(full_name), ''), trim(coalesce(first_name, '') || ' ' || coalesce(last_name, ''))) from public.show_riders where id = existing)
+    where rider_id = p_show;
+    if to_regclass('public.standings_binomio_riders') is not null then
+      update public.standings_binomio_riders b set rider_id = existing
+      where b.rider_id = p_show
+        and not exists (select 1 from public.standings_binomio_riders x where x.series_id = b.series_id and x.rider_id = existing);
+    end if;
+    update public.catalog_review set resolved_at = coalesce(resolved_at, now()) where kind = 'rider' and show_id = p_show;
+    delete from public.show_riders where id = p_show;
+    return 'merged';
+  else
+    update public.show_clubs set circuit_club_id = p_target where id = p_show;
+    return 'linked';
+  end if;
+end;
+$$;
+
+revoke all on function public.attach_show_record(text, uuid, uuid) from public, anon, authenticated;

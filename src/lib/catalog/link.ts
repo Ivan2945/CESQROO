@@ -152,6 +152,18 @@ export async function linkCatalog(scope: { eventId?: string } = {}): Promise<Lin
   }
   const riderExact = exactIndex(riders, (r) => riderName(r));
   const riderLinks: { id: string; target: string }[] = [];
+  const riderTaken = new Set(showRiders.map((x) => x.circuit_rider_id).filter(Boolean) as string[]);
+  const claimRider = (s: ShowRider, target: string, club: string | null, ev: string | null, name: string) => {
+    if (riderTaken.has(target)) {
+      const t = riders.find((x) => x.id === target);
+      queue({ kind: "rider", show_id: s.id, target_id: null, club_id: club, reason: "ambiguous", typed_name: name, candidates: t ? [{ id: t.id, name: riderName(t) }] : null, created_record: false, event_id: ev });
+      return false;
+    }
+    riderTaken.add(target);
+    riderLinks.push({ id: s.id, target });
+    summary.rider.linked += 1;
+    return true;
+  };
   const ridersToCreate = new Map<string, { shows: ShowRider[]; club: string; name: string }>();
 
   for (const s of showRiders) {
@@ -163,9 +175,8 @@ export async function linkCatalog(scope: { eventId?: string } = {}): Promise<Lin
     if (club) {
       const m = matchName(name, ridersByClub.get(club) ?? []);
       if (m.kind === "exact" || m.kind === "approx") {
-        riderLinks.push({ id: s.id, target: m.id! });
-        summary.rider.linked += 1;
-        if (m.kind === "approx") queue({ kind: "rider", show_id: s.id, target_id: m.id, club_id: club, reason: "approx", typed_name: name, candidates: m.candidates, created_record: false, event_id: ev });
+        if (claimRider(s, m.id!, club, ev, name) && m.kind === "approx")
+          queue({ kind: "rider", show_id: s.id, target_id: m.id, club_id: club, reason: "approx", typed_name: name, candidates: m.candidates, created_record: false, event_id: ev });
         continue;
       }
       if (m.kind === "ambiguous") {
@@ -173,11 +184,15 @@ export async function linkCatalog(scope: { eventId?: string } = {}): Promise<Lin
         continue;
       }
     }
-    const global = riderExact.get(nameKey(name)) ?? [];
+    let global = riderExact.get(nameKey(name)) ?? [];
+    if (!global.length) {
+      const g = matchName(name, riders.map((x) => ({ id: x.id, name: riderName(x) })));
+      if (g.kind === "approx" && g.id) global = riders.filter((x) => x.id === g.id);
+      else if (g.kind === "ambiguous") global = riders.filter((x) => g.candidates.some((c) => c.id === x.id));
+    }
     if (global.length === 1) {
-      riderLinks.push({ id: s.id, target: global[0].id });
-      summary.rider.linked += 1;
-      queue({ kind: "rider", show_id: s.id, target_id: global[0].id, club_id: club, reason: "other_club", typed_name: name, candidates: null, created_record: false, event_id: ev });
+      if (claimRider(s, global[0].id, club, ev, name))
+        queue({ kind: "rider", show_id: s.id, target_id: global[0].id, club_id: club, reason: "other_club", typed_name: name, candidates: null, created_record: false, event_id: ev });
     } else if (global.length > 1) {
       queue({ kind: "rider", show_id: s.id, target_id: null, club_id: club, reason: "ambiguous", typed_name: name, candidates: global.slice(0, 8).map((r) => ({ id: r.id, name: riderName(r) })), created_record: false, event_id: ev });
     } else if (club) {
@@ -205,11 +220,13 @@ export async function linkCatalog(scope: { eventId?: string } = {}): Promise<Lin
     if (error) throw new Error(`riders: ${error.message}`);
     (data ?? []).forEach((row, i) => {
       const g = riderGroups[i];
-      g.shows.forEach((s, j) => {
-        riderLinks.push({ id: s.id, target: row.id as string });
-        summary.rider.linked += 1;
-        queue({ kind: "rider", show_id: s.id, target_id: row.id as string, club_id: g.club, reason: "new", typed_name: riderName(s), candidates: null, created_record: j === 0, event_id: eventOf.get(s.id) ?? null });
-      });
+      const [first, ...rest] = g.shows;
+      riderTaken.add(row.id as string);
+      riderLinks.push({ id: first.id, target: row.id as string });
+      summary.rider.linked += 1;
+      queue({ kind: "rider", show_id: first.id, target_id: row.id as string, club_id: g.club, reason: "new", typed_name: riderName(first), candidates: null, created_record: true, event_id: eventOf.get(first.id) ?? null });
+      for (const s of rest)
+        queue({ kind: "rider", show_id: s.id, target_id: null, club_id: g.club, reason: "ambiguous", typed_name: riderName(s), candidates: [{ id: row.id as string, name: g.name }], created_record: false, event_id: eventOf.get(s.id) ?? null });
     });
     summary.rider.created += riderGroups.length;
   }
@@ -223,6 +240,18 @@ export async function linkCatalog(scope: { eventId?: string } = {}): Promise<Lin
   }
   const horseExact = exactIndex(horses, (h) => h.name);
   const horseLinks: { id: string; target: string }[] = [];
+  const horseTaken = new Set(showHorses.map((x) => x.circuit_horse_id).filter(Boolean) as string[]);
+  const claimHorse = (s: ShowHorse, target: string, club: string | null, ev: string | null, name: string) => {
+    if (horseTaken.has(target)) {
+      const t = horses.find((x) => x.id === target);
+      queue({ kind: "horse", show_id: s.id, target_id: null, club_id: club, reason: "ambiguous", typed_name: name, candidates: t ? [{ id: t.id, name: t.name }] : null, created_record: false, event_id: ev });
+      return false;
+    }
+    horseTaken.add(target);
+    horseLinks.push({ id: s.id, target });
+    summary.horse.linked += 1;
+    return true;
+  };
   const horsesToCreate = new Map<string, { shows: ShowHorse[]; club: string; name: string }>();
 
   for (const s of showHorses) {
@@ -234,9 +263,8 @@ export async function linkCatalog(scope: { eventId?: string } = {}): Promise<Lin
     if (club) {
       const m = matchName(name, horsesByClub.get(club) ?? []);
       if (m.kind === "exact" || m.kind === "approx") {
-        horseLinks.push({ id: s.id, target: m.id! });
-        summary.horse.linked += 1;
-        if (m.kind === "approx") queue({ kind: "horse", show_id: s.id, target_id: m.id, club_id: club, reason: "approx", typed_name: name, candidates: m.candidates, created_record: false, event_id: ev });
+        if (claimHorse(s, m.id!, club, ev, name) && m.kind === "approx")
+          queue({ kind: "horse", show_id: s.id, target_id: m.id, club_id: club, reason: "approx", typed_name: name, candidates: m.candidates, created_record: false, event_id: ev });
         continue;
       }
       if (m.kind === "ambiguous") {
@@ -244,11 +272,15 @@ export async function linkCatalog(scope: { eventId?: string } = {}): Promise<Lin
         continue;
       }
     }
-    const global = horseExact.get(nameKey(name)) ?? [];
+    let global = horseExact.get(nameKey(name)) ?? [];
+    if (!global.length) {
+      const g = matchName(name, horses.map((x) => ({ id: x.id, name: x.name })));
+      if (g.kind === "approx" && g.id) global = horses.filter((x) => x.id === g.id);
+      else if (g.kind === "ambiguous") global = horses.filter((x) => g.candidates.some((c) => c.id === x.id));
+    }
     if (global.length === 1) {
-      horseLinks.push({ id: s.id, target: global[0].id });
-      summary.horse.linked += 1;
-      queue({ kind: "horse", show_id: s.id, target_id: global[0].id, club_id: club, reason: "other_club", typed_name: name, candidates: null, created_record: false, event_id: ev });
+      if (claimHorse(s, global[0].id, club, ev, name))
+        queue({ kind: "horse", show_id: s.id, target_id: global[0].id, club_id: club, reason: "other_club", typed_name: name, candidates: null, created_record: false, event_id: ev });
     } else if (global.length > 1) {
       queue({ kind: "horse", show_id: s.id, target_id: null, club_id: club, reason: "ambiguous", typed_name: name, candidates: global.slice(0, 8).map((h) => ({ id: h.id, name: h.name })), created_record: false, event_id: ev });
     } else if (club) {
@@ -268,11 +300,13 @@ export async function linkCatalog(scope: { eventId?: string } = {}): Promise<Lin
     if (error) throw new Error(`horses: ${error.message}`);
     (data ?? []).forEach((row, i) => {
       const g = horseGroups[i];
-      g.shows.forEach((s, j) => {
-        horseLinks.push({ id: s.id, target: row.id as string });
-        summary.horse.linked += 1;
-        queue({ kind: "horse", show_id: s.id, target_id: row.id as string, club_id: g.club, reason: "new", typed_name: (s.name ?? "").trim(), candidates: null, created_record: j === 0, event_id: eventOf.get(s.id) ?? null });
-      });
+      const [first, ...rest] = g.shows;
+      horseTaken.add(row.id as string);
+      horseLinks.push({ id: first.id, target: row.id as string });
+      summary.horse.linked += 1;
+      queue({ kind: "horse", show_id: first.id, target_id: row.id as string, club_id: g.club, reason: "new", typed_name: (first.name ?? "").trim(), candidates: null, created_record: true, event_id: eventOf.get(first.id) ?? null });
+      for (const s of rest)
+        queue({ kind: "horse", show_id: s.id, target_id: null, club_id: g.club, reason: "ambiguous", typed_name: (s.name ?? "").trim(), candidates: [{ id: row.id as string, name: g.name }], created_record: false, event_id: eventOf.get(s.id) ?? null });
     });
     summary.horse.created += horseGroups.length;
   }

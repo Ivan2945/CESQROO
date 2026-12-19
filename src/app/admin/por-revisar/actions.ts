@@ -146,15 +146,21 @@ export async function relinkReviewAction(id: string, targetId: string): Promise<
     const group = [r, ...(await siblings(r))];
     const oldTargets = new Set<string>();
 
+    let mergedShow = 0;
     for (const g of group) {
-      const { error } = await supabaseAdmin.from(table).update({ [col]: targetId }).eq("id", g.show_id);
+      const { data: how, error } = await supabaseAdmin.rpc("attach_show_record", { p_kind: r.kind, p_show: g.show_id, p_target: targetId });
       if (error) return { ok: false, message: error.message };
+      if (how === "merged") mergedShow += 1;
       if (g.target_id && g.target_id !== targetId && g.created_record) oldTargets.add(g.target_id);
     }
 
     for (const old of oldTargets) {
-      const { error } = await supabaseAdmin.from(table).update({ [col]: targetId }).eq(col, old);
-      if (error) return { ok: false, message: error.message };
+      const { data: others } = await supabaseAdmin.from(table).select("id").eq(col, old);
+      for (const o of others ?? []) {
+        const { data: how, error } = await supabaseAdmin.rpc("attach_show_record", { p_kind: r.kind, p_show: o.id, p_target: targetId });
+        if (error) return { ok: false, message: error.message };
+        if (how === "merged") mergedShow += 1;
+      }
       await supabaseAdmin
         .from("catalog_review")
         .update({ target_id: targetId, resolved_at: new Date().toISOString(), resolved_by: userId })
@@ -175,7 +181,9 @@ export async function relinkReviewAction(id: string, targetId: string): Promise<
       for (const ev of events) await linkCatalogSafe(ev);
     });
     refresh();
-    return { ok: true, data: null, message: group.length > 1 ? `Conectado (${group.length} registros con el mismo nombre).` : "Conectado." };
+    const parts = [group.length > 1 ? `Conectado (${group.length} registros con el mismo nombre)` : "Conectado"];
+    if (mergedShow) parts.push(`${mergedShow} inscripción(es) unificadas con el registro de show existente`);
+    return { ok: true, data: null, message: parts.join(" · ") + "." };
   } catch (e) {
     return { ok: false, message: e instanceof Error ? e.message : "Error." };
   }
@@ -208,6 +216,18 @@ export async function createNewFromReviewAction(id: string): Promise<Res<null>> 
     if (r.event_id) after(() => linkCatalogSafe(r.event_id!));
     refresh();
     return { ok: true, data: null, message: "Creado y conectado." };
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : "Error." };
+  }
+}
+
+export async function ignoreReviewsAction(ids: string[]): Promise<Res<number>> {
+  try {
+    const { userId } = await requireAdmin();
+    if (!ids.length) return { ok: false, message: "Nada seleccionado." };
+    await resolve(ids, userId);
+    refresh();
+    return { ok: true, data: ids.length, message: `${ids.length} ignorado(s).` };
   } catch (e) {
     return { ok: false, message: e instanceof Error ? e.message : "Error." };
   }

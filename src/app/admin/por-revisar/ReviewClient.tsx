@@ -3,9 +3,9 @@
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { LinkSummary } from "@/lib/catalog/link";
-import { confirmReviewsAction, connectAllAction, createNewFromReviewAction, relinkReviewAction } from "./actions";
+import { confirmReviewsAction, connectAllAction, createNewFromReviewAction, ignoreReviewsAction, relinkReviewAction } from "./actions";
 
-export type Option = { id: string; label: string };
+export type Option = { id: string; label: string; club?: string | null };
 export type ReviewItem = {
   id: string;
   kind: "club" | "rider" | "horse";
@@ -47,8 +47,8 @@ export default function ReviewClient({
   labels,
 }: {
   items: ReviewItem[];
-  riderOptions: Record<string, Option[]>;
-  horseOptions: Record<string, Option[]>;
+  riderOptions: Option[];
+  horseOptions: Option[];
   clubOptions: Option[];
   labels: Record<string, string>;
 }) {
@@ -57,6 +57,7 @@ export default function ReviewClient({
   const [reason, setReason] = useState<ReviewItem["reason"] | "">("");
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [choice, setChoice] = useState<Record<string, string>>({});
+  const [query, setQuery] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [summary, setSummary] = useState<LinkSummary | null>(null);
   const [pending, start] = useTransition();
@@ -100,10 +101,29 @@ export default function ReviewClient({
     setBusy(null);
   }
 
-  function optionsFor(it: ReviewItem): Option[] {
-    const base = it.kind === "club" ? clubOptions : it.clubId ? (it.kind === "rider" ? riderOptions : horseOptions)[it.clubId] ?? [] : [];
-    const cands = it.candidates.map((id) => ({ id, label: `★ ${labels[id] ?? id}` }));
-    return [...cands, ...base.filter((o) => !it.candidates.includes(o.id) && o.id !== it.targetId)];
+  function listFor(kind: ReviewItem["kind"]) {
+    return kind === "club" ? clubOptions : kind === "rider" ? riderOptions : horseOptions;
+  }
+
+  function labelOf(it: ReviewItem, id: string) {
+    return listFor(it.kind).find((o) => o.id === id)?.label ?? labels[id] ?? id;
+  }
+
+  function pickByText(it: ReviewItem, text: string) {
+    setQuery((q) => ({ ...q, [it.id]: text }));
+    const hit = listFor(it.kind).find((o) => o.label === text);
+    setChoice((c) => ({ ...c, [it.id]: hit ? hit.id : "" }));
+  }
+
+  function pickId(it: ReviewItem, id: string) {
+    setChoice((c) => ({ ...c, [it.id]: id }));
+    setQuery((q) => ({ ...q, [it.id]: labelOf(it, id) }));
+  }
+
+  async function ignore(it: ReviewItem) {
+    setBusy(it.id);
+    done(await ignoreReviewsAction([it.id]));
+    setBusy(null);
   }
 
   const confirmable = visible.filter((i) => i.targetId);
@@ -166,6 +186,22 @@ export default function ReviewClient({
           ))}
         </select>
       </div>
+
+      <datalist id="dl-club">
+        {clubOptions.map((o) => (
+          <option key={o.id} value={o.label} />
+        ))}
+      </datalist>
+      <datalist id="dl-rider">
+        {riderOptions.map((o) => (
+          <option key={o.id} value={o.label} />
+        ))}
+      </datalist>
+      <datalist id="dl-horse">
+        {horseOptions.map((o) => (
+          <option key={o.id} value={o.label} />
+        ))}
+      </datalist>
 
       <section className={card}>
         {tab !== "club" && counts.club ? (
@@ -239,18 +275,13 @@ export default function ReviewClient({
                               Confirmar
                             </button>
                           ) : null}
-                          <select
-                            value={choice[it.id] ?? ""}
-                            onChange={(e) => setChoice((c) => ({ ...c, [it.id]: e.target.value }))}
-                            className={input + " max-w-64 text-xs"}
-                          >
-                            <option value="">{it.targetId ? "Cambiar a…" : "Conectar a…"}</option>
-                            {optionsFor(it).map((o) => (
-                              <option key={o.id} value={o.id}>
-                                {o.label}
-                              </option>
-                            ))}
-                          </select>
+                          <input
+                            list={`dl-${it.kind}`}
+                            value={query[it.id] ?? ""}
+                            onChange={(e) => pickByText(it, e.target.value)}
+                            placeholder={it.targetId ? "Buscar en todos los clubes…" : "Buscar a quién conectar…"}
+                            className={input + " w-72 text-xs" + (choice[it.id] ? " border-blue-500" : "")}
+                          />
                           <button type="button" className={ghost} disabled={!choice[it.id] || busy === it.id || pending} onClick={() => relink(it)}>
                             {it.createdRecord ? "Fusionar" : "Usar"}
                           </button>
@@ -259,7 +290,31 @@ export default function ReviewClient({
                               + Crear nuevo
                             </button>
                           ) : null}
+                          <button type="button" className={ghost + " text-slate-500"} disabled={busy === it.id || pending} onClick={() => ignore(it)} title="Quitar de la lista sin cambiar nada">
+                            Ignorar
+                          </button>
                         </div>
+                        {it.candidates.filter((c) => c !== it.targetId).length ? (
+                          <div className="mt-1.5 flex flex-wrap gap-1">
+                            {it.candidates
+                              .filter((c) => c !== it.targetId)
+                              .map((c) => (
+                                <button
+                                  key={c}
+                                  type="button"
+                                  onClick={() => pickId(it, c)}
+                                  className={
+                                    "rounded-full border px-2 py-0.5 text-[11px] font-semibold " +
+                                    (choice[it.id] === c
+                                      ? "border-blue-600 bg-blue-600 text-white"
+                                      : "border-slate-300 text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800")
+                                  }
+                                >
+                                  ★ {labelOf(it, c)}
+                                </button>
+                              ))}
+                          </div>
+                        ) : null}
                       </td>
                     </tr>
                   ))}

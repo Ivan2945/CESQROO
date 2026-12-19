@@ -75,25 +75,21 @@ export default async function PorRevisarPage() {
   });
 
   const sortLabel = byName((o: Option) => o.label);
-  const optionsByClub = (src: Map<string, { id: string; label: string; club: string | null }>) => {
-    const out: Record<string, Option[]> = {};
-    for (const o of src.values()) if (o.club) (out[o.club] ??= []).push({ id: o.id, label: o.label });
-    for (const k of Object.keys(out)) out[k].sort(sortLabel);
-    return out;
-  };
-
   const labels: Record<string, string> = {};
   for (const it of items) for (const c of it.candidates) {
     const map = it.kind === "rider" ? riderOpt : it.kind === "horse" ? horseOpt : clubOpt;
     labels[c] = map.get(c)?.label ?? c;
   }
 
+  const flat = (src: Map<string, { id: string; label: string; club: string | null }>) =>
+    [...src.values()].map((o) => ({ id: o.id, label: o.label, club: o.club })).sort(sortLabel);
+
   return (
     <ReviewClient
       items={items}
-      riderOptions={optionsByClub(riderOpt)}
-      horseOptions={optionsByClub(horseOpt)}
-      clubOptions={[...clubOpt.values()].map((o) => ({ id: o.id, label: o.label })).sort(sortLabel)}
+      riderOptions={flat(riderOpt)}
+      horseOptions={flat(horseOpt)}
+      clubOptions={flat(clubOpt)}
       labels={labels}
     />
   );

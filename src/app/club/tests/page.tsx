@@ -1,5 +1,6 @@
 import Link from "next/link";
 import CogginsImport from "./TestsActions.client";
+import RemindersPanel from "./RemindersPanel";
 import { requireClubAdmin } from "@/lib/auth/requireClubAdmin";
 import { applyClubScope } from "@/lib/db/applyClubScope";
 import {
@@ -144,6 +145,8 @@ export default async function CogginsPage({ searchParams }: { searchParams?: Pro
           <div className={"mt-1 text-2xl font-bold " + (counts.positive ? "text-red-600 dark:text-red-400" : "")}>{counts.positive}</div>
         </Link>
       </div>
+
+      {isAdmin ? <RemindersPanel /> : null}
 
       <CogginsImport
         isAdmin={isAdmin}

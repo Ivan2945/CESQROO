@@ -1,6 +1,6 @@
 import nodemailer from "nodemailer";
 
-export type EmailInput = { to: string[]; subject: string; html: string; text?: string; bcc?: string[]; replyTo?: string };
+export type EmailInput = { to: string[]; subject: string; html: string; text?: string; bcc?: string[] };
 
 export function emailConfigured() {
   return !!process.env.SMTP_HOST && !!process.env.SMTP_USER && !!process.env.SMTP_PASS && !!process.env.REMINDER_FROM;
@@ -28,7 +28,6 @@ export async function sendEmail(input: EmailInput): Promise<{ ok: true; id: stri
       from: process.env.REMINDER_FROM,
       to: input.to,
       bcc: input.bcc?.length ? input.bcc : undefined,
-      replyTo: input.replyTo || process.env.REMINDER_REPLY_TO || undefined,
       subject: input.subject,
       html: input.html,
       text: input.text,

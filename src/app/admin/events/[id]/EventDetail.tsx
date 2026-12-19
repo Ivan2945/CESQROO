@@ -1,3 +1,4 @@
+import { SHOW_COGGINS_FLAG, SHOW_COGGINS_TEXT, cogginsForShowHorses, eventCogginsContext, type ShowCoggins } from "@/lib/coggins/eventCheck";
 import { eventPath } from "@/lib/events/slug";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -41,6 +42,7 @@ type Entry = {
   discount: boolean;
   nomination: boolean;
   member?: boolean;
+  coggins?: ShowCoggins;
   status: string | null;
   is_extemp: boolean | null;
 };
@@ -77,7 +79,9 @@ export async function EventDetail({ id, view }: { id: string; view: "club" | "sh
       .in("submission_id", subIds);
     entries = (ent as Entry[]) ?? [];
     const members = await memberEntryIds(event, entries, nominationExemptFor(config));
-    entries = entries.map((e) => ({ ...e, member: members.has(e.id) }));
+    const ctx = await eventCogginsContext(event);
+    const cog = await cogginsForShowHorses(entries.map((e) => e.horse_id ?? ""), ctx);
+    entries = entries.map((e) => ({ ...e, member: members.has(e.id), coggins: e.horse_id ? cog.get(e.horse_id)?.status : "none" }));
   }
   const bySubmission = new Map<string, Entry[]>();
   entries.forEach((e) => {
@@ -110,6 +114,7 @@ export async function EventDetail({ id, view }: { id: string; view: "club" | "sh
       })
     );
   const totalCounts = countsFor(entries);
+  const flaggedHorses = new Set(entries.filter((e) => (e.status ?? "active") !== "cancelled" && e.coggins && SHOW_COGGINS_FLAG[e.coggins]).map((e) => e.horse_id ?? e.horse_name));
 
   return (
     <div className="mx-auto max-w-5xl">
@@ -181,6 +186,11 @@ export async function EventDetail({ id, view }: { id: string; view: "club" | "sh
         <span>{(submissions ?? []).length} club(es)</span>
         <CountPills counts={totalCounts} />
         <span className="font-mono">{eventPath(event.slug)}</span>
+        {flaggedHorses.size ? (
+          <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+            ⚠ {flaggedHorses.size} caballo{flaggedHorses.size === 1 ? "" : "s"} sin Coggins vigente para el show
+          </span>
+        ) : null}
       </div>
 
       {(submissions ?? []).length === 0 ? (
@@ -267,7 +277,26 @@ export async function EventDetail({ id, view }: { id: string; view: "club" | "sh
                                 </span>
                               )}
                             </td>
-                            <td className="py-2 pr-3 uppercase">{e.horse_name}</td>
+                            <td className="py-2 pr-3 uppercase">
+                              {e.horse_name}
+                              {e.coggins && SHOW_COGGINS_FLAG[e.coggins] ? (
+                                <span
+                                  title={SHOW_COGGINS_TEXT[e.coggins]}
+                                  className={
+                                    "ml-2 cursor-help rounded-full px-2 py-0.5 text-[10px] font-semibold normal-case " +
+                                    (e.coggins === "positive"
+                                      ? "bg-red-600 text-white"
+                                      : "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300")
+                                  }
+                                >
+                                  {e.coggins === "positive" ? "Coggins +" : e.coggins === "none" ? "Sin Coggins" : "Coggins vencido"}
+                                </span>
+                              ) : e.coggins === "grace" ? (
+                                <span title={SHOW_COGGINS_TEXT.grace} className="ml-2 cursor-help rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-semibold normal-case text-slate-700 dark:bg-slate-700 dark:text-slate-200">
+                                  Coggins en gracia
+                                </span>
+                              ) : null}
+                            </td>
                             <td className="py-2 pr-3">{e.height}</td>
                             <td className="py-2 pr-3">{e.section}</td>
                             <td className="py-2 pr-3">{day || "—"}</td>

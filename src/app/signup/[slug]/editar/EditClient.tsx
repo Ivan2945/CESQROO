@@ -5,6 +5,7 @@ import { eventPath } from "@/lib/events/slug";
 import { useEffect, useMemo, useState } from "react";
 import { normalizeConfig, selectableSectionsUnion, daysOfferingSection } from "@/lib/events/config";
 import type { ClubOption, EventRow, RosterRider, RosterHorse, ExistingEntry, EntryInput } from "@/lib/types/events";
+import { CogginsNotice } from "../CogginsNotice";
 import { Combobox, card, fieldInput, fieldLabel } from "../Combobox";
 import { CountPills } from "@/app/_components/CountPills";
 import { summarizeCounts } from "@/lib/events/uniqueCounts";
@@ -412,6 +413,7 @@ export default function EditClient({ slug }: { slug: string }) {
                           onCreateNew={(t) => updateRow(i, { horseNew: true, horseId: null, horseQuery: t, newHorseName: t })}
                           createLabel={(t) => `Crear nuevo caballo: “${t}”`}
                         />
+                        <CogginsNotice horse={r.horseId ? horses.find((h) => h.id === r.horseId) : null} isNew={r.horseNew} name={r.newHorseName} />
                       </div>
 
                       <div>

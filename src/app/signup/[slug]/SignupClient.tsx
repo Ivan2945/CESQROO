@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { normalizeConfig, selectableSectionsUnion, daysOfferingSection } from "@/lib/events/config";
 import type { ClubOption, EventRow, RosterRider, RosterHorse, EntryInput } from "@/lib/types/events";
+import { CogginsNotice } from "./CogginsNotice";
 import { Combobox } from "./Combobox";
 import { CountPills } from "@/app/_components/CountPills";
 import { summarizeCounts } from "@/lib/events/uniqueCounts";
@@ -571,6 +572,7 @@ export default function SignupClient({ slug, extemp = false }: { slug: string; e
                       {e.horseNew && (
                         <p className="mt-1.5 text-xs font-medium text-blue-700">Se creará un nuevo caballo: “{e.newHorseName}”.</p>
                       )}
+                      <CogginsNotice horse={e.horseId ? horses.find((h) => h.id === e.horseId) : null} isNew={e.horseNew} name={e.newHorseName} />
                     </div>
 
                     {/* Height */}

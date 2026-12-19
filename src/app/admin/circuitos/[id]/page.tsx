@@ -20,7 +20,7 @@ export default async function CircuitoPage({ params }: { params: Promise<{ id: s
   const { id } = await params;
 
   const [{ data: s }, { data: regions }, { count: events }] = await Promise.all([
-    supabaseAdmin.from("series").select("id, name, slug, subdomain, region_id, is_active, default_config, standings_config").eq("id", id).maybeSingle(),
+    supabaseAdmin.from("series").select("id, name, slug, subdomain, region_id, is_active, default_config, standings_config, coggins_grace_days").eq("id", id).maybeSingle(),
     supabaseAdmin.from("regions").select("id, name").order("name"),
     supabaseAdmin.from("events").select("id", { count: "exact", head: true }).eq("series_id", id),
   ]);
@@ -61,6 +61,13 @@ export default async function CircuitoPage({ params }: { params: Promise<{ id: s
           <label className={label}>
             Subdominio
             <input name="subdomain" defaultValue={s.subdomain} required className={input} />
+          </label>
+          <label className={label}>
+            Días de gracia del Coggins
+            <input name="coggins_grace_days" type="number" min={0} max={365} defaultValue={s.coggins_grace_days ?? 0} className={input} />
+            <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
+              Días después del vencimiento en que el Coggins aún se acepta sin marcar la inscripción. 0 = debe estar vigente el último día del show.
+            </span>
           </label>
           <label className="flex items-center gap-2 text-sm font-medium text-slate-700 dark:text-slate-300">
             <input type="checkbox" name="is_active" defaultChecked={s.is_active} className="accent-blue-600" />

@@ -36,6 +36,8 @@ export type RosterHorse = {
   name: string;
   hint?: string;
   warn?: boolean;
+  coggins?: "ok" | "grace" | "expired" | "positive" | "none";
+  cogginsExpires?: string | null;
 };
 
 export type ClubRoster = {

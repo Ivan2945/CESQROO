@@ -2,9 +2,10 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { byName, riderName } from "@/lib/names";
 import { COGGINS_TEXT, addDaysISO, cogginsStatus, latestByHorse, todayISO } from "@/lib/coggins/status";
 import { currentInscritos } from "@/lib/memberships/inscritos";
+import { SHOW_COGGINS_FLAG, SHOW_COGGINS_TEXT, showCogginsStatus, type CogginsContext, type ShowCoggins } from "@/lib/coggins/eventCheck";
 
 export type RosterRiderOut = { id: string; first_name: string; last_name: string; full_name: string | null; hint?: string };
-export type RosterHorseOut = { id: string; name: string; hint?: string; warn?: boolean };
+export type RosterHorseOut = { id: string; name: string; hint?: string; warn?: boolean; coggins?: ShowCoggins; cogginsExpires?: string | null };
 
 async function all<T>(table: string, cols: string): Promise<T[]> {
   const out: T[] = [];
@@ -17,7 +18,7 @@ async function all<T>(table: string, cols: string): Promise<T[]> {
   return out;
 }
 
-export async function showRoster(): Promise<{ riders: RosterRiderOut[]; horses: RosterHorseOut[] }> {
+export async function showRoster(ctx?: CogginsContext | null): Promise<{ riders: RosterRiderOut[]; horses: RosterHorseOut[] }> {
   const [showRiders, showHorses, riders, horses, tests, inscritos] = await Promise.all([
     all<{ id: string; first_name: string; last_name: string; full_name: string | null; circuit_rider_id: string | null }>(
       "show_riders",
@@ -51,12 +52,18 @@ export async function showRoster(): Promise<{ riders: RosterRiderOut[]; horses: 
     if (c && c.status && c.status !== "active") continue;
     let hint = "";
     let warn = false;
-    if (c) {
-      const st = cogginsStatus(latest.get(c.id), today, in30);
+    let coggins: ShowCoggins | undefined;
+    const t = c ? latest.get(c.id) : undefined;
+    if (ctx) {
+      coggins = showCogginsStatus(t, ctx);
+      warn = SHOW_COGGINS_FLAG[coggins];
+      hint = [c?.reg_number, c && inscritos.horses.has(c.id) ? tag : null, SHOW_COGGINS_TEXT[coggins]].filter(Boolean).join(" · ");
+    } else if (c) {
+      const st = cogginsStatus(t, today, in30);
       warn = st === "expired" || st === "positive" || st === "none";
       hint = [c.reg_number, inscritos.horses.has(c.id) ? tag : null, COGGINS_TEXT[st]].filter(Boolean).join(" · ");
     }
-    outHorses.push({ id: s.id, name: s.name, hint: hint || undefined, warn: warn || undefined });
+    outHorses.push({ id: s.id, name: s.name, hint: hint || undefined, warn: warn || undefined, coggins, cogginsExpires: t?.expires_on ?? null });
   }
 
   return { riders: outRiders.sort(byName(riderName)), horses: outHorses.sort(byName((h: RosterHorseOut) => h.name)) };

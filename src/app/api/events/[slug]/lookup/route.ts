@@ -1,4 +1,5 @@
 import { showRoster } from "@/lib/catalog/roster";
+import { eventCogginsContextBySlug } from "@/lib/coggins/eventCheck";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { LookupPayload } from "@/lib/types/events";
 
@@ -50,7 +51,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     .order("created_at", { ascending: true });
 
   // All show riders/horses so edits can pick/reuse any of them.
-  const { riders, horses } = await showRoster();
+  const { riders, horses } = await showRoster(await eventCogginsContextBySlug(slug));
 
   return Response.json({
     clubId,

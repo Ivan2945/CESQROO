@@ -50,7 +50,14 @@ export async function updateSeriesAction(formData: FormData) {
   if (!id || !name || !slug || !subdomain || !regionId) throw new Error("Completa todos los campos.");
   const { error } = await supabaseAdmin
     .from("series")
-    .update({ name, slug, subdomain, region_id: regionId, is_active: formData.get("is_active") === "on" })
+    .update({
+      name,
+      slug,
+      subdomain,
+      region_id: regionId,
+      is_active: formData.get("is_active") === "on",
+      coggins_grace_days: Math.max(0, Math.min(365, parseInt(text(formData, "coggins_grace_days") || "0", 10) || 0)),
+    })
     .eq("id", id);
   if (error) throw new Error(error.message);
   revalidatePath("/admin/circuitos");

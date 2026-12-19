@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireClubAdmin } from "@/lib/auth/requireClubAdmin";
 import type { ActionResult } from "@/lib/types/actions";
+import { supabaseAdmin } from "@/lib/supabase/admin";
 
 
 function getText(fd: FormData, key: string) {
@@ -189,5 +190,56 @@ export async function createHorseActionState(
     return { ok: true, data: undefined, message: "Created" };
   } catch (e: any) {
     return { ok: false, message: e?.message ?? "Failed to create horse" };
+  }
+}
+export type HorseMovePreview = { linksKept: number; linksDropped: number; tests: number; memberships: number };
+
+export async function moveHorseClubAction(horseId: string, targetClubId: string, dryRun: boolean): Promise<ActionResult<HorseMovePreview>> {
+  try {
+    const { isAdmin } = await requireClubAdmin();
+    if (!isAdmin) return { ok: false, message: "Solo un administrador puede cambiar el club de un caballo." };
+    if (!targetClubId) return { ok: false, message: "Seleccione un club destino." };
+
+    const { data: horse } = await supabaseAdmin.from("horses").select("id, club_id").eq("id", horseId).maybeSingle();
+    if (!horse) return { ok: false, message: "Caballo no encontrado." };
+    if (horse.club_id === targetClubId) return { ok: false, message: "El caballo ya pertenece a ese club." };
+    const { data: target } = await supabaseAdmin.from("clubs").select("id").eq("id", targetClubId).maybeSingle();
+    if (!target) return { ok: false, message: "Club destino no encontrado." };
+
+    const [{ data: links }, { count: tests }, { count: memberships }] = await Promise.all([
+      supabaseAdmin.from("rider_horses").select("rider_id, relationship, riders:rider_id ( club_id )").eq("horse_id", horseId),
+      supabaseAdmin.from("horse_tests").select("id", { count: "exact", head: true }).eq("horse_id", horseId),
+      supabaseAdmin.from("circuit_membership_horses").select("id", { count: "exact", head: true }).eq("horse_id", horseId).eq("status", "active"),
+    ]);
+
+    const rows = (links ?? []) as unknown as { rider_id: string; relationship: string | null; riders: { club_id: string } | { club_id: string }[] | null }[];
+    const riderClub = (r: (typeof rows)[number]) => (Array.isArray(r.riders) ? r.riders[0]?.club_id : r.riders?.club_id) ?? null;
+    const keep = rows.filter((r) => riderClub(r) === targetClubId);
+    const preview: HorseMovePreview = {
+      linksKept: keep.length,
+      linksDropped: rows.length - keep.length,
+      tests: tests ?? 0,
+      memberships: memberships ?? 0,
+    };
+    if (dryRun) return { ok: true, data: preview };
+
+    const { error: delErr } = await supabaseAdmin.from("rider_horses").delete().eq("horse_id", horseId);
+    if (delErr) return { ok: false, message: delErr.message };
+    const { error: upErr } = await supabaseAdmin.from("horses").update({ club_id: targetClubId }).eq("id", horseId);
+    if (upErr) return { ok: false, message: upErr.message };
+    if (keep.length) {
+      await supabaseAdmin
+        .from("rider_horses")
+        .insert(keep.map((k) => ({ club_id: targetClubId, rider_id: k.rider_id, horse_id: horseId, relationship: k.relationship })));
+    }
+    await supabaseAdmin.from("horse_tests").update({ club_id: targetClubId }).eq("horse_id", horseId);
+    await supabaseAdmin.from("horse_tests_archive").update({ club_id: targetClubId }).eq("horse_id", horseId);
+
+    revalidatePath(`/club/horses/${horseId}`);
+    revalidatePath("/club/horses");
+    revalidatePath("/club/tests");
+    return { ok: true, data: preview, message: "Caballo movido." };
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : "Error al mover el caballo." };
   }
 }

@@ -4,6 +4,7 @@ import { requireClubAdmin } from "@/lib/auth/requireClubAdmin";
 import { applyClubScope } from "@/lib/db/applyClubScope";
 import { linkRiderToHorseAction, unlinkRiderFromHorseAction, updateHorseAction } from "../actions";
 import { createHorseTestAction, updateHorseTestAction } from "../tests-actions";
+import MoveHorseClub from "./MoveHorseClub";
 import {
   Field,
   NoClub,
@@ -121,6 +122,7 @@ export default async function HorseDetailPage({ params }: { params: Promise<{ id
 
   const today = todayISO();
   const in30 = addDaysISO(30);
+  const allClubs = isAdmin ? ((await supabase.from("clubs").select("id, name").order("name", { ascending: true })).data ?? []) : [];
 
   const subtitle = [horse.reg_number, horse.sex, horse.birth_year ? `Nac. ${horse.birth_year}` : null, horse.microchip ? `Chip ${horse.microchip}` : null]
     .filter(Boolean)
@@ -327,6 +329,12 @@ export default async function HorseDetailPage({ params }: { params: Promise<{ id
           </div>
         </form>
       </section>
+      {isAdmin ? (
+        <section className={card}>
+          <h2 className={sectionTitle + " mb-3"}>Cambiar de club</h2>
+          <MoveHorseClub horseId={horseId} currentClubId={horse.club_id} clubs={allClubs as { id: string; name: string }[]} />
+        </section>
+      ) : null}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import MergeSelection from "../MergeSelection";
+import { SortTh, sortRows, type SortDir } from "../SortTh";
 import { currentInscritos } from "@/lib/memberships/inscritos";
 import { byName, riderName } from "@/lib/names";
 import Link from "next/link";
@@ -9,7 +10,12 @@ import { fetchAllPages } from "@/lib/db/fetchAllPages";
 import { RIDER_STATUSES } from "@/lib/recordStatus";
 
 type SearchParams = {
-  q?: string;  status?: string;  club?: string;};
+  q?: string;
+  status?: string;
+  club?: string;
+  sort?: string;
+  dir?: string;
+};
 
 export default async function RidersPage({
   searchParams,
@@ -78,6 +84,22 @@ export default async function RidersPage({
 
   const isAdmin = profile.role === "admin";
 
+  const sort = sp.sort ?? "name";
+  const dir: SortDir = sp.dir === "desc" ? "desc" : "asc";
+  const sortKeys: Record<string, (r: any) => string | number | null> = {
+    reg: (r) => r.reg_number,
+    club: (r) => r.clubs?.name ?? null,
+    email: (r) => r.email,
+    status: (r) => ["active", "inactive", "archived"].indexOf(r.status ?? "active"),
+  };
+  const sortedRiders = sort in sortKeys
+    ? sortRows(riders, sortKeys[sort], dir)
+    : dir === "desc"
+      ? [...riders].sort(byName(riderName)).reverse()
+      : [...riders].sort(byName(riderName));
+  const sortParams = { q, status, club };
+  const sortTh = (label: string, col: string) => <SortTh label={label} col={col} sort={sort} dir={dir} basePath="/club/riders" params={sortParams} />;
+
   return (
     <div className={page}>
       <PageHeader
@@ -91,6 +113,8 @@ export default async function RidersPage({
       />
 
       <form method="get" className="flex flex-wrap items-end gap-3">
+        {sp.sort ? <input type="hidden" name="sort" value={sort} /> : null}
+        {sp.sort ? <input type="hidden" name="dir" value={dir} /> : null}
         <input name="q" placeholder="Buscar nombre o J####…" defaultValue={q} className={input + " w-56"} />
         <select name="status" defaultValue={status} className={input + " w-40"}>
           <option value="">Todos (sin archivados)</option>
@@ -126,15 +150,15 @@ export default async function RidersPage({
               <thead>
                 <tr className={thead}>
                   <th className={th + " w-6"}></th>
-                  <th className={th}>Reg.</th>
-                  <th className={th}>Nombre</th>
-                  {isAdmin ? <th className={th}>Club</th> : null}
-                  <th className={th}>Correo</th>
-                  <th className={th}>Estatus</th>
+                  {sortTh("Reg.", "reg")}
+                  {sortTh("Nombre", "name")}
+                  {isAdmin ? sortTh("Club", "club") : null}
+                  {sortTh("Correo", "email")}
+                  {sortTh("Estatus", "status")}
                 </tr>
               </thead>
               <tbody>
-                {[...riders].sort(byName(riderName)).map((r: any) => (
+                {sortedRiders.map((r: any) => (
                   <tr key={r.id} className={tr + " hover:bg-slate-50 dark:hover:bg-slate-800/50"}>
                     <td className={td}>
                       <input type="checkbox" className="accent-blue-600" data-merge-id={r.id} data-merge-reg={r.reg_number ?? ""} data-merge-label={`${riderName(r)}${r.reg_number ? ` (${r.reg_number})` : ""}${r.clubs?.name ? ` · ${r.clubs.name}` : ""}`} />

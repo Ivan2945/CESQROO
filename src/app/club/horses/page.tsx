@@ -1,4 +1,5 @@
 import MergeSelection from "../MergeSelection";
+import { SortTh, sortRows, type SortDir } from "../SortTh";
 import { currentInscritos } from "@/lib/memberships/inscritos";
 import Link from "next/link";
 import {
@@ -31,6 +32,8 @@ import { fetchAllPages } from "@/lib/db/fetchAllPages";
 import { HORSE_STATUSES } from "@/lib/recordStatus";
 
 type SearchParams = {
+  sort?: string;
+  dir?: string;
   q?: string;
   status?: string;
   club?: string;
@@ -110,6 +113,23 @@ export default async function HorsesPage({
   const today = todayISO();
   const in30 = addDaysISO(30);
 
+  const sort = sp.sort ?? "name";
+  const dir: SortDir = sp.dir === "desc" ? "desc" : "asc";
+  const COGGINS_RANK = ["positive", "expired", "none", "expiring", "valid"];
+  const sortKeys: Record<string, (h: any) => string | number | null> = {
+    reg: (h) => h.reg_number,
+    name: (h) => h.name,
+    club: (h) => h.clubs?.name ?? null,
+    chip: (h) => h.microchip,
+    sex: (h) => h.sex,
+    year: (h) => h.birth_year,
+    coggins: (h) => `${COGGINS_RANK.indexOf(cogginsStatus(latest.get(h.id), today, in30))}-${latest.get(h.id)?.expires_on ?? "9999"}`,
+    status: (h) => ["active", "inactive", "archived"].indexOf(h.status ?? "active"),
+  };
+  const sortedHorses = sortRows(horses, sortKeys[sort] ?? sortKeys.name, dir);
+  const sortParams = { q, status, club };
+  const sortTh = (label: string, col: string) => <SortTh label={label} col={col} sort={sort} dir={dir} basePath="/club/horses" params={sortParams} />;
+
   return (
     <div className={page}>
       <PageHeader
@@ -123,6 +143,8 @@ export default async function HorsesPage({
       />
 
       <form method="get" className="flex flex-wrap items-end gap-3">
+        {sp.sort ? <input type="hidden" name="sort" value={sort} /> : null}
+        {sp.sort ? <input type="hidden" name="dir" value={dir} /> : null}
         <input name="q" placeholder="Buscar nombre, C#### o chip…" defaultValue={q} className={input + " w-56"} />
         <select name="status" defaultValue={status} className={input + " w-40"} aria-label="Estatus">
           <option value="">Todos (sin archivados)</option>
@@ -158,18 +180,18 @@ export default async function HorsesPage({
               <thead>
                 <tr className={thead}>
                   <th className={th + " w-6"}></th>
-                  <th className={th}>Reg.</th>
-                  <th className={th}>Nombre</th>
-                  {isAdmin ? <th className={th}>Club</th> : null}
-                  <th className={th}>Microchip</th>
-                  <th className={th}>Sexo</th>
-                  <th className={th}>Año</th>
-                  <th className={th}>Coggins</th>
-                  <th className={th}>Estatus</th>
+                  {sortTh("Reg.", "reg")}
+                  {sortTh("Nombre", "name")}
+                  {isAdmin ? sortTh("Club", "club") : null}
+                  {sortTh("Microchip", "chip")}
+                  {sortTh("Sexo", "sex")}
+                  {sortTh("Año", "year")}
+                  {sortTh("Coggins", "coggins")}
+                  {sortTh("Estatus", "status")}
                 </tr>
               </thead>
               <tbody>
-                {horses.map((h: any) => (
+                {sortedHorses.map((h: any) => (
                   <tr key={h.id} className={tr + " hover:bg-slate-50 dark:hover:bg-slate-800/50"}>
                     <td className={td}>
                       <input type="checkbox" className="accent-blue-600" data-merge-id={h.id} data-merge-reg={h.reg_number ?? ""} data-merge-label={`${h.name}${h.reg_number ? ` (${h.reg_number})` : ""}${h.clubs?.name ? ` · ${h.clubs.name}` : ""}`} />

@@ -3,6 +3,7 @@ import { supabaseServer } from "@/lib/supabaseServer";
 import Link from "next/link";
 import { PageHeader, card, muted, page, rowLink, td, th, thead, tr } from "../ui";
 import AdminQuickCreate from "./AdminQuickCreate";
+import { TRACKED_STATUSES } from "@/lib/recordStatus";
 import { createClubAction } from "./actions";
 import { createRiderActionState } from "../riders/actions";
 import { createHorseActionState } from "../horses/actions";
@@ -45,14 +46,21 @@ export default async function AdminClubsPage({ searchParams }: { searchParams?: 
           supabase
             .from("riders")
             .select("*", { count: "exact", head: true })
-            .eq("club_id", club.id),
+            .eq("club_id", club.id)
+            .in("status", TRACKED_STATUSES),
 
           supabase
             .from("horses")
             .select("*", { count: "exact", head: true })
-            .eq("club_id", club.id),
+            .eq("club_id", club.id)
+            .in("status", TRACKED_STATUSES),
 
-          supabase.rpc("count_club_pairs", { club_uuid: club.id }),
+          supabase
+            .from("rider_horses")
+            .select("rider_id, riders!inner(status), horses!inner(status)", { count: "exact", head: true })
+            .eq("club_id", club.id)
+            .in("riders.status", TRACKED_STATUSES)
+            .in("horses.status", TRACKED_STATUSES),
         ]);
 
       if (ridersError) {
@@ -78,7 +86,7 @@ export default async function AdminClubsPage({ searchParams }: { searchParams?: 
         name: club.name,
         riders: ridersCount ?? 0,
         horses: horsesCount ?? 0,
-        pairs: Number(pairsRes.data ?? 0),
+        pairs: pairsRes.count ?? 0,
       };
     })
   );

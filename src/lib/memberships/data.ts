@@ -20,6 +20,7 @@ export type MembershipHorse = {
   fee_mxn: number;
   status: string;
   created_at: string;
+  archived: boolean;
 };
 
 export type Membership = {
@@ -33,6 +34,7 @@ export type Membership = {
   registered_on: string;
   fee_mxn: number;
   status: string;
+  rider_archived: boolean;
   horses: MembershipHorse[];
 };
 
@@ -74,7 +76,7 @@ type MembershipRow = {
   fee_mxn: number;
   status: string;
   clubs: { name: string } | { name: string }[] | null;
-  riders: { reg_number: string | null; full_name: string | null; first_name: string | null; last_name: string | null } | { reg_number: string | null; full_name: string | null; first_name: string | null; last_name: string | null }[] | null;
+  riders: { reg_number: string | null; full_name: string | null; first_name: string | null; last_name: string | null; status: string | null } | { reg_number: string | null; full_name: string | null; first_name: string | null; last_name: string | null; status: string | null }[] | null;
   circuit_membership_horses: {
     id: string;
     horse_id: string;
@@ -83,7 +85,7 @@ type MembershipRow = {
     fee_mxn: number;
     status: string;
     created_at: string;
-    horses: { name: string } | { name: string }[] | null;
+    horses: { name: string; status: string | null } | { name: string; status: string | null }[] | null;
   }[];
 };
 
@@ -91,7 +93,7 @@ export async function getMemberships(seasonId: string, clubId: string | null): P
   let q = supabaseAdmin
     .from("circuit_memberships")
     .select(
-      "id, season_id, club_id, rider_id, registered_on, fee_mxn, status, clubs:club_id ( name ), riders:rider_id ( reg_number, full_name, first_name, last_name ), circuit_membership_horses ( id, horse_id, added_on, is_included, fee_mxn, status, created_at, horses:horse_id ( name ) )"
+      "id, season_id, club_id, rider_id, registered_on, fee_mxn, status, clubs:club_id ( name ), riders:rider_id ( reg_number, full_name, first_name, last_name, status ), circuit_membership_horses ( id, horse_id, added_on, is_included, fee_mxn, status, created_at, horses:horse_id ( name, status ) )"
     )
     .eq("season_id", seasonId);
   if (clubId) q = q.eq("club_id", clubId);
@@ -113,6 +115,7 @@ export async function getMemberships(seasonId: string, clubId: string | null): P
         registered_on: m.registered_on,
         fee_mxn: Number(m.fee_mxn),
         status: m.status,
+        rider_archived: r?.status === "archived",
         horses: (m.circuit_membership_horses ?? [])
           .map((h) => ({
             id: h.id,
@@ -123,6 +126,7 @@ export async function getMemberships(seasonId: string, clubId: string | null): P
             fee_mxn: Number(h.fee_mxn),
             status: h.status,
             created_at: h.created_at,
+            archived: one(h.horses)?.status === "archived",
           }))
           .sort((a, b) => a.created_at.localeCompare(b.created_at)),
       };

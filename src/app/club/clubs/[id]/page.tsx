@@ -43,8 +43,10 @@ export default async function ClubDetailPage({ params }: { params: Promise<{ id:
     supabaseAdmin.from("profiles").select("user_id, name, role").eq("club_id", id),
   ]);
 
-  const riders = ((ridersRes.data ?? []) as { id: string; reg_number: string | null; first_name: string; last_name: string; full_name: string | null; status: string | null }[]).sort(byName(riderName));
-  const horses = (horsesRes.data ?? []) as { id: string; reg_number: string | null; name: string; status: string | null }[];
+  const riders = ((ridersRes.data ?? []) as { id: string; reg_number: string | null; first_name: string; last_name: string; full_name: string | null; status: string | null }[])
+    .filter((r) => isTracked(r.status))
+    .sort(byName(riderName));
+  const horses = ((horsesRes.data ?? []) as { id: string; reg_number: string | null; name: string; status: string | null }[]).filter((h) => isTracked(h.status));
   const users = (usersRes.data ?? []) as { user_id: string; name: string | null; role: string }[];
   const latest = latestByHorse((testsRes.data ?? []) as { horse_id: string; test_date: string; expires_on: string; result: string | null }[]);
 
@@ -89,8 +91,8 @@ export default async function ClubDetailPage({ params }: { params: Promise<{ id:
       />
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label={`Jinetes activos · ${activeRiders.filter((r) => inscritos.riders.has(r.id)).length} inscritos`} value={activeRiders.length} />
-        <Stat label={`Caballos activos · ${activeHorses.filter((h) => inscritos.horses.has(h.id)).length} inscritos`} value={activeHorses.length} />
+        <Stat label={`Jinetes · ${activeRiders.filter((r) => inscritos.riders.has(r.id)).length} inscritos`} value={activeRiders.length} />
+        <Stat label={`Caballos · ${activeHorses.filter((h) => inscritos.horses.has(h.id)).length} inscritos`} value={activeHorses.length} />
         <Stat label="Coggins vigentes" value={cogginsOk} tone="green" href={isAdmin ? `/club/tests?club=${id}&estado=valid` : "/club/tests?estado=valid"} />
         <Stat label="Coggins pendientes" value={cogginsBad} tone={cogginsBad ? "red" : "green"} href={isAdmin ? `/club/tests?club=${id}` : "/club/tests"} />
       </div>

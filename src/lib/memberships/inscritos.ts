@@ -21,13 +21,17 @@ export async function currentInscritos(): Promise<{ year: number | null; riders:
   for (let from = 0; ; from += 1000) {
     const { data } = await supabaseAdmin
       .from("circuit_memberships")
-      .select("rider_id, circuit_membership_horses ( horse_id, status )")
+      .select("rider_id, riders:rider_id ( status ), circuit_membership_horses ( horse_id, status, horses:horse_id ( status ) )")
       .in("season_id", ids)
       .eq("status", "active")
       .range(from, from + 999);
     for (const m of data ?? []) {
-      riders.add(m.rider_id as string);
-      for (const h of (m.circuit_membership_horses ?? []) as { horse_id: string; status: string }[]) if (h.status === "active") horses.add(h.horse_id);
+      const rs = (Array.isArray(m.riders) ? m.riders[0] : m.riders) as { status: string | null } | null;
+      if (rs?.status !== "archived") riders.add(m.rider_id as string);
+      for (const h of (m.circuit_membership_horses ?? []) as unknown as { horse_id: string; status: string; horses: { status: string | null } | { status: string | null }[] | null }[]) {
+        const hs = Array.isArray(h.horses) ? h.horses[0] : h.horses;
+        if (h.status === "active" && hs?.status !== "archived") horses.add(h.horse_id);
+      }
     }
     if (!data || data.length < 1000) break;
   }

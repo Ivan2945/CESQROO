@@ -94,12 +94,14 @@ export default function MembershipsClient({
 
   const totals = useMemo(() => {
     let horses = 0;
+    let members = 0;
     let due = 0;
     for (const m of active) {
-      horses += m.horses.filter((h) => h.status === "active").length;
+      if (!m.rider_archived) members += 1;
+      horses += m.horses.filter((h) => h.status === "active" && !h.archived).length;
       due += membershipTotal(m.fee_mxn, m.horses);
     }
-    return { members: active.length, horses, due };
+    return { members, horses, due };
   }, [active]);
 
   const canEdit = !!season && (season.registration_open || isAdmin);

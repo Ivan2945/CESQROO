@@ -25,6 +25,8 @@ export async function moveRiderClubAction(
   if (!isAdmin) return { ok: false, message: "Solo un administrador puede cambiar el club de un jinete." };
   if (!targetClubId) return { ok: false, message: "Seleccione un club destino." };
 
+  const { data: before } = await supabaseAdmin.from("rider_horses").select("horse_id, relationship").eq("rider_id", riderId);
+
   const { data, error } = await supabaseAdmin.rpc("move_rider_to_club", {
     p_rider: riderId,
     p_target_club: targetClubId,
@@ -34,8 +36,20 @@ export async function moveRiderClubAction(
   if (error) return { ok: false, message: error.message };
 
   if (!dryRun) {
+    const pairs = new Map<string, string | null>();
+    for (const l of before ?? []) if (!pairs.has(l.horse_id) || (!pairs.get(l.horse_id) && l.relationship)) pairs.set(l.horse_id, l.relationship);
+    if (pairs.size) {
+      const { data: horses } = await supabaseAdmin.from("horses").select("id, club_id").in("id", [...pairs.keys()]);
+      await supabaseAdmin.from("rider_horses").delete().eq("rider_id", riderId);
+      const rows = (horses ?? []).map((h) => ({ club_id: h.club_id, rider_id: riderId, horse_id: h.id, relationship: pairs.get(h.id) ?? null }));
+      if (rows.length) {
+        const { error: insErr } = await supabaseAdmin.from("rider_horses").insert(rows);
+        if (insErr) return { ok: false, message: `Jinete movido, pero no se pudieron conservar sus caballos: ${insErr.message}` };
+      }
+    }
     revalidatePath(`/club/riders/${riderId}`);
     revalidatePath("/club/riders");
+    for (const id of pairs.keys()) revalidatePath(`/club/horses/${id}`);
   }
   return { ok: true, data: (data ?? {}) as Record<string, unknown>, message: dryRun ? "preview" : "ok" };
 }

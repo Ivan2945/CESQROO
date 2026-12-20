@@ -206,17 +206,18 @@ export async function moveHorseClubAction(horseId: string, targetClubId: string,
     if (!target) return { ok: false, message: "Club destino no encontrado." };
 
     const [{ data: links }, { count: tests }, { count: memberships }] = await Promise.all([
-      supabaseAdmin.from("rider_horses").select("rider_id, relationship, riders:rider_id ( club_id )").eq("horse_id", horseId),
+      supabaseAdmin.from("rider_horses").select("rider_id, relationship").eq("horse_id", horseId),
       supabaseAdmin.from("horse_tests").select("id", { count: "exact", head: true }).eq("horse_id", horseId),
       supabaseAdmin.from("circuit_membership_horses").select("id", { count: "exact", head: true }).eq("horse_id", horseId).eq("status", "active"),
     ]);
 
-    const rows = (links ?? []) as unknown as { rider_id: string; relationship: string | null; riders: { club_id: string } | { club_id: string }[] | null }[];
-    const riderClub = (r: (typeof rows)[number]) => (Array.isArray(r.riders) ? r.riders[0]?.club_id : r.riders?.club_id) ?? null;
-    const keep = rows.filter((r) => riderClub(r) === targetClubId);
+    const rows = (links ?? []) as unknown as { rider_id: string; relationship: string | null }[];
+    const byRider = new Map<string, (typeof rows)[number]>();
+    for (const r of rows) if (!byRider.has(r.rider_id) || (!byRider.get(r.rider_id)!.relationship && r.relationship)) byRider.set(r.rider_id, r);
+    const keep = [...byRider.values()];
     const preview: HorseMovePreview = {
       linksKept: keep.length,
-      linksDropped: rows.length - keep.length,
+      linksDropped: 0,
       tests: tests ?? 0,
       memberships: memberships ?? 0,
     };
@@ -227,9 +228,10 @@ export async function moveHorseClubAction(horseId: string, targetClubId: string,
     const { error: upErr } = await supabaseAdmin.from("horses").update({ club_id: targetClubId }).eq("id", horseId);
     if (upErr) return { ok: false, message: upErr.message };
     if (keep.length) {
-      await supabaseAdmin
+      const { error: insErr } = await supabaseAdmin
         .from("rider_horses")
         .insert(keep.map((k) => ({ club_id: targetClubId, rider_id: k.rider_id, horse_id: horseId, relationship: k.relationship })));
+      if (insErr) return { ok: false, message: `Caballo movido, pero no se pudieron conservar los jinetes: ${insErr.message}` };
     }
     await supabaseAdmin.from("horse_tests").update({ club_id: targetClubId }).eq("horse_id", horseId);
     await supabaseAdmin.from("horse_tests_archive").update({ club_id: targetClubId }).eq("horse_id", horseId);

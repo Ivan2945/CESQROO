@@ -25,8 +25,7 @@ export default function MoveHorseClub({ horseId, currentClubId, clubs }: { horse
       const d = res.data;
       const parts = [
         `${d.tests} Coggins se moverán con el caballo`,
-        `${d.linksKept} vínculo(s) con jinetes del club destino se conservan`,
-        `${d.linksDropped} vínculo(s) con jinetes de otros clubes se eliminan`,
+        `${d.linksKept} jinete(s) vinculado(s) se conservan`,
       ];
       if (d.memberships) parts.push(`sigue en ${d.memberships} membresía(s) actual(es) del jinete; revise Membresías si debe cambiar`);
       setMsg({ ok: true, text: (dryRun ? "Vista previa: " : "Listo: ") + parts.join(" · ") + "." });

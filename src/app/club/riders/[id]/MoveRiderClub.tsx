@@ -41,16 +41,14 @@ export default function MoveRiderClub({
       if (dryRun) {
         setMsg({
           type: "info",
-          text: `Vista previa: ${d.horses_that_would_move ?? 0} caballo(s) se moverían, ${
-            d.links_that_would_drop ?? 0
-          } vínculo(s) se eliminarían${
+          text: `Vista previa: ${d.horses_that_would_move ?? 0} caballo(s) se moverían; los caballos vinculados se conservan${
             (d.shared_horses_skipped ?? 0) > 0 ? `, ${d.shared_horses_skipped} compartido(s) omitido(s)` : ""
           }.`,
         });
       } else {
         setMsg({
           type: "ok",
-          text: `Listo: ${d.horses_moved ?? 0} caballo(s) movido(s), ${d.links_dropped ?? 0} vínculo(s) eliminado(s).`,
+          text: `Listo: ${d.horses_moved ?? 0} caballo(s) movido(s); los caballos vinculados se conservan.`,
         });
         router.refresh();
       }

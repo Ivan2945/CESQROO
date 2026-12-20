@@ -23,6 +23,7 @@ import {
   todayISO,
 } from "./ui";
 import { TRACKED_STATUSES, isTracked } from "@/lib/recordStatus";
+import TransfersPanel from "./TransfersPanel";
 
 export default async function ClubHome() {
   const { supabase, profile, clubId } = await requireClubAdmin();
@@ -94,11 +95,13 @@ export default async function ClubHome() {
       />
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Jinetes activos" value={ridersRes.count ?? 0} href="/club/riders" />
-        <Stat label="Caballos activos" value={horsesRes.count ?? 0} href="/club/horses" />
+        <Stat label="Jinetes" value={ridersRes.count ?? 0} href="/club/riders" />
+        <Stat label="Caballos" value={horsesRes.count ?? 0} href="/club/horses" />
         <Stat label="Coggins vencidos" value={expired} tone={expired ? "red" : "green"} href="/club/tests" />
         <Stat label="Coggins por vencer (30 días)" value={expiring} tone={expiring ? "amber" : "green"} href="/club/tests" />
       </div>
+
+      <TransfersPanel clubId={clubId} isAdmin={isAdmin} />
 
       <section className={card}>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">

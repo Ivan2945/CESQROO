@@ -6,6 +6,7 @@ import { fetchAllPages } from "@/lib/db/fetchAllPages";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { linkHorseToRiderAction, unlinkHorseFromRiderAction, updateRiderAction } from "../actions";
 import MoveRiderClub from "./MoveRiderClub";
+import SendToClub from "../../SendToClub";
 import { Field, NoClub, PageHeader, StatusBadge, card, danger, ghost, input, muted, page, primary, rowLink, sectionTitle } from "../../ui";
 import { RIDER_STATUSES, isTracked } from "@/lib/recordStatus";
 
@@ -52,9 +53,17 @@ export default async function RiderDetailPage({ params }: { params: Promise<{ id
 
   const isAdmin = profile.role === "admin";
 
-  const clubs = isAdmin
-    ? ((await supabase.from("clubs").select("id, name").order("name", { ascending: true })).data ?? [])
-    : [];
+  const clubs = ((await supabaseAdmin.from("clubs").select("id, name").order("name", { ascending: true })).data ?? []) as { id: string; name: string }[];
+  const { data: pendingTransferRow } = await supabaseAdmin
+    .from("club_transfers")
+    .select("id, to_club_id")
+    .eq("kind", "rider")
+    .eq("record_id", riderId)
+    .eq("status", "pending")
+    .maybeSingle();
+  const pendingTransfer = pendingTransferRow
+    ? { id: pendingTransferRow.id as string, toClubName: clubs.find((c) => c.id === pendingTransferRow.to_club_id)?.name ?? "otro club" }
+    : null;
 
   const { data: links, error: linksErr } = await supabaseAdmin.from("rider_horses").select("horse_id, relationship, created_at").eq("rider_id", riderId);
   if (linksErr) throw new Error(linksErr.message);
@@ -202,7 +211,13 @@ export default async function RiderDetailPage({ params }: { params: Promise<{ id
           <h2 className={sectionTitle + " mb-3"}>Cambiar de club</h2>
           <MoveRiderClub riderId={riderId} currentClubId={rider.club_id} clubs={clubs} />
         </section>
-      ) : null}
+      ) : (
+        <section className={card}>
+          <h2 className={sectionTitle + " mb-1"}>Enviar a otro club</h2>
+          <p className={muted + " mb-3"}>El jinete cambia de club cuando el club destino acepte la solicitud.</p>
+          <SendToClub kind="rider" recordId={riderId} recordName={riderName(rider)} currentClubId={rider.club_id} clubs={clubs} pendingTransfer={pendingTransfer} />
+        </section>
+      )}
     </div>
   );
 }

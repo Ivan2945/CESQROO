@@ -142,7 +142,7 @@ export default async function RidersPage({
         </Link>
       </form>
 
-      <MergeSelection kind="rider" enabled canMerge={isAdmin}>
+      <MergeSelection kind="rider" enabled>
       <section className={card}>
         {riders?.length ? (
           <div className="overflow-x-auto">

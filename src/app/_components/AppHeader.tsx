@@ -79,6 +79,7 @@ export default async function AppHeader() {
     { href: "/club/membresias", label: "Membresías" },
     { href: "/club/payments", label: "Pagos" },
     { href: "/club/inscripciones", label: "Inscripciones" },
+    { href: "/club/historial", label: "Historial" },
     ...(isAdmin ? [{ href: toShows("/admin/events"), label: "Shows ↗" }] : []),
     ...(isShowAdmin ? [{ href: toShows("/admin/admon-eventos"), label: "Admon Eventos ↗" }] : []),
   ];

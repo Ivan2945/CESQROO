@@ -7,6 +7,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { linkRiderToHorseAction, unlinkRiderFromHorseAction, updateHorseAction } from "../actions";
 import { createHorseTestAction, updateHorseTestAction } from "../tests-actions";
 import MoveHorseClub from "./MoveHorseClub";
+import SendToClub from "../../SendToClub";
 import {
   Field,
   NoClub,
@@ -111,7 +112,17 @@ export default async function HorseDetailPage({ params }: { params: Promise<{ id
 
   const today = todayISO();
   const in30 = addDaysISO(30);
-  const allClubs = isAdmin ? ((await supabase.from("clubs").select("id, name").order("name", { ascending: true })).data ?? []) : [];
+  const allClubs = ((await supabaseAdmin.from("clubs").select("id, name").order("name", { ascending: true })).data ?? []) as { id: string; name: string }[];
+  const { data: pendingTransferRow } = await supabaseAdmin
+    .from("club_transfers")
+    .select("id, to_club_id")
+    .eq("kind", "horse")
+    .eq("record_id", horseId)
+    .eq("status", "pending")
+    .maybeSingle();
+  const pendingTransfer = pendingTransferRow
+    ? { id: pendingTransferRow.id as string, toClubName: allClubs.find((c) => c.id === pendingTransferRow.to_club_id)?.name ?? "otro club" }
+    : null;
 
   const subtitle = [horse.reg_number, horse.sex, horse.birth_year ? `Nac. ${horse.birth_year}` : null, horse.microchip ? `Chip ${horse.microchip}` : null]
     .filter(Boolean)
@@ -326,9 +337,15 @@ export default async function HorseDetailPage({ params }: { params: Promise<{ id
       {isAdmin ? (
         <section className={card}>
           <h2 className={sectionTitle + " mb-3"}>Cambiar de club</h2>
-          <MoveHorseClub horseId={horseId} currentClubId={horse.club_id} clubs={allClubs as { id: string; name: string }[]} />
+          <MoveHorseClub horseId={horseId} currentClubId={horse.club_id} clubs={allClubs} />
         </section>
-      ) : null}
+      ) : (
+        <section className={card}>
+          <h2 className={sectionTitle + " mb-1"}>Enviar a otro club</h2>
+          <p className={muted + " mb-3"}>El caballo cambia de club cuando el club destino acepte la solicitud.</p>
+          <SendToClub kind="horse" recordId={horseId} recordName={horse.name} currentClubId={horse.club_id} clubs={allClubs} pendingTransfer={pendingTransfer} />
+        </section>
+      )}
     </div>
   );
 }

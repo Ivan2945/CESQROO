@@ -172,7 +172,7 @@ export default async function HorsesPage({
         </Link>
       </form>
 
-      <MergeSelection kind="horse" enabled canMerge={isAdmin}>
+      <MergeSelection kind="horse" enabled>
       <section className={card}>
         {horses?.length ? (
           <div className="overflow-x-auto">

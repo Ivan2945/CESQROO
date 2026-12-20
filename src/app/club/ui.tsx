@@ -25,6 +25,7 @@ const STATUS: Record<string, { text: string; cls: string }> = {
   active: { text: "Activo", cls: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300" },
   inactive: { text: "Inactivo", cls: "bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-300" },
   retired: { text: "Retirado", cls: "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300" },
+  no_compite: { text: "No compite", cls: "bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-300" },
 };
 
 export function StatusBadge({ status }: { status: string | null | undefined }) {

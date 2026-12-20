@@ -153,6 +153,7 @@ export default async function HorseDetailPage({ params }: { params: Promise<{ id
             <Field label="Estatus">
               <select defaultValue={horse.status} name="status" className={input}>
                 <option value="active">Activo</option>
+                <option value="no_compite">No compite</option>
                 <option value="inactive">Inactivo</option>
               </select>
             </Field>

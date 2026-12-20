@@ -117,6 +117,7 @@ export default async function HorsesPage({
         <select name="status" defaultValue={status} className={input + " w-40"} aria-label="Estatus">
           <option value="">Todos los estatus</option>
           <option value="active">Activo</option>
+          <option value="no_compite">No compite</option>
           <option value="inactive">Inactivo</option>
           <option value="retired">Retirado</option>
         </select>

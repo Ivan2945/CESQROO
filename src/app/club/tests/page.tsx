@@ -3,6 +3,7 @@ import CogginsImport from "./TestsActions.client";
 import RemindersPanel from "./RemindersPanel";
 import { requireClubAdmin } from "@/lib/auth/requireClubAdmin";
 import { applyClubScope } from "@/lib/db/applyClubScope";
+import { fetchAllPages } from "@/lib/db/fetchAllPages";
 import {
   NoClub,
   PageHeader,
@@ -27,6 +28,8 @@ import {
 } from "../ui";
 
 export const maxDuration = 60;
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 type SP = { estado?: string; q?: string; club?: string };
 
@@ -53,25 +56,33 @@ export default async function CogginsPage({ searchParams }: { searchParams?: Pro
   const today = todayISO();
   const in30 = addDaysISO(30);
 
-  let hq = supabase.from("horses").select("id, reg_number, name, microchip, status, club_id, clubs:club_id ( name )").order("name", { ascending: true });
-  hq = applyClubScope(hq, profile, clubId);
-  if (clubFilter) hq = hq.eq("club_id", clubFilter);
+  const horsesPage = (from: number, to: number) => {
+    let q = supabase
+      .from("horses")
+      .select("id, reg_number, name, microchip, status, club_id, clubs:club_id ( name )")
+      .order("name", { ascending: true })
+      .order("id", { ascending: true });
+    q = applyClubScope(q, profile, clubId);
+    if (clubFilter) q = q.eq("club_id", clubFilter);
+    return q.range(from, to);
+  };
 
-  let tq = supabase.from("horse_tests").select("id, horse_id, test_type, reg_number, test_date, expires_on, result, source_path");
-  tq = applyClubScope(tq, profile, clubId);
-  if (clubFilter) tq = tq.eq("club_id", clubFilter);
+  const testsPage = (from: number, to: number) => {
+    let q = supabase.from("horse_tests").select("id, horse_id, test_type, reg_number, test_date, expires_on, result, source_path").order("id", { ascending: true });
+    q = applyClubScope(q, profile, clubId);
+    if (clubFilter) q = q.eq("club_id", clubFilter);
+    return q.range(from, to);
+  };
 
-  const [hRes, tRes, cRes] = await Promise.all([
-    hq,
-    tq,
+  const [horseRows, testRows, cRes] = await Promise.all([
+    fetchAllPages<any>(horsesPage),
+    fetchAllPages<any>(testsPage),
     isAdmin ? supabase.from("clubs").select("id, name").order("name", { ascending: true }) : Promise.resolve({ data: [] as { id: string; name: string }[] }),
   ]);
-  if (hRes.error) throw new Error(hRes.error.message);
-  if (tRes.error) throw new Error(tRes.error.message);
 
-  const allHorses = (hRes.data ?? []) as any[];
+  const allHorses = horseRows;
   const clubs = (cRes.data ?? []) as { id: string; name: string }[];
-  const latest = latestByHorse((tRes.data ?? []) as any[]);
+  const latest = latestByHorse(testRows);
 
   const rows = allHorses
     .filter((h) => h.status === "active")

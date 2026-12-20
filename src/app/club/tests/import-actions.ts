@@ -7,6 +7,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { ocrSpacePdf } from "@/lib/ocr/ocrspace";
 import { extractFechaResultadoYYYYMMDD, extractOrdenServicio, parseSenasicaCoggins } from "@/lib/labs/cogginsSenasica";
 import { matchCoggins, type Candidate, type HorseLite } from "@/lib/labs/cogginsMatch";
+import { fetchAllPages } from "@/lib/db/fetchAllPages";
 
 const BUCKET = "lab-pdfs";
 const TEST_TYPE = "AIE";
@@ -45,7 +46,10 @@ export type ImportBatch = {
   pagesRead: number;
   alreadyImported: boolean;
   rows: ImportRow[];
+  horses: ClubHorse[];
 };
+
+export type ClubHorse = HorseLite & { club_id: string };
 
 export type CommitSummary = { saved: number; positives: number; skipped: number; renewed: number; older: number };
 
@@ -179,8 +183,9 @@ export async function previewCogginsAction(formData: FormData): Promise<Res<Impo
     const testDate = extractFechaResultadoYYYYMMDD(text);
     const ordenServicio = extractOrdenServicio(text);
 
-    const { data: horses, error: hErr } = await supabaseAdmin.from("horses").select("id,name,microchip,status").eq("club_id", clubId);
-    if (hErr) return fail(hErr.message);
+    const horses = await fetchAllPages<ClubHorse>((from, to) =>
+      supabaseAdmin.from("horses").select("id,name,microchip,status,club_id").eq("club_id", clubId).order("id", { ascending: true }).range(from, to)
+    );
 
     const claves = parsed.map((p) => p.clave_interna).filter(Boolean) as string[];
     const existing = new Set<string>();
@@ -190,7 +195,7 @@ export async function previewCogginsAction(formData: FormData): Promise<Res<Impo
     }
 
     const inserts = parsed.map((p) => {
-      const m = matchCoggins(p, (horses ?? []) as HorseLite[]);
+      const m = matchCoggins(p, horses);
       const flags: string[] = [...m.flags];
       if (p.result === "POSITIVO") flags.push("positivo");
       if (!p.result) flags.push("sin_resultado");
@@ -239,6 +244,7 @@ export async function previewCogginsAction(formData: FormData): Promise<Res<Impo
         pagesRead,
         alreadyImported: rows.length > 0 && rows.every((r) => r.flags.includes("ya_registrado")),
         rows,
+        horses: horses.slice().sort((a, b) => a.name.localeCompare(b.name)),
       },
     };
   } catch (e: any) {
@@ -290,6 +296,7 @@ export async function createHorseFromRowAction(rowId: string): Promise<Res<{ row
     const res = await setRowHorseAction(rowId, horse.id);
     if (!res.ok) return res;
     revalidatePath("/club/horses");
+    revalidatePath("/club/tests");
     return { ok: true, data: { row: res.data, horse: horse as HorseLite } };
   } catch (e: any) {
     return fail(e?.message ?? "Error");

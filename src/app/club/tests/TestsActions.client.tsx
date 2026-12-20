@@ -78,8 +78,10 @@ export default function CogginsImport({
 
   const horses = useMemo(() => {
     const cid = batch?.clubId ?? clubId;
-    return [...initialHorses, ...extraHorses].filter((h) => h.club_id === cid).sort((a, b) => a.name.localeCompare(b.name));
-  }, [initialHorses, extraHorses, batch?.clubId, clubId]);
+    const byId = new Map<string, Horse>();
+    for (const h of [...(batch?.horses ?? initialHorses), ...extraHorses]) if (h.club_id === cid) byId.set(h.id, h);
+    return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }, [initialHorses, extraHorses, batch?.horses, batch?.clubId, clubId]);
   const horseName = useMemo(() => new Map(horses.map((h) => [h.id, h.name])), [horses]);
 
   const rows = batch?.rows ?? [];
@@ -285,7 +287,7 @@ export default function CogginsImport({
               <tbody>
                 {rows.map((r) => {
                   const dup = r.horse_id ? (usedHorse.get(r.horse_id) ?? 0) > 1 : false;
-                  const options = r.candidates?.length ? [...r.candidates.map((c) => c.id), ...horses.map((h) => h.id).filter((id) => !r.candidates!.some((c) => c.id === id))] : horses.map((h) => h.id);
+                  const options = [...new Set([...(r.horse_id ? [r.horse_id] : []), ...(r.candidates ?? []).map((c) => c.id), ...horses.map((h) => h.id)])];
                   return (
                     <tr
                       key={r.id}
@@ -314,7 +316,7 @@ export default function CogginsImport({
                             <option value="">{r.match_kind === "ambiguous" ? "— varias coincidencias, elija —" : "— sin asignar —"}</option>
                             {options.map((id) => (
                               <option key={id} value={id}>
-                                {horseName.get(id) ?? r.candidates?.find((c) => c.id === id)?.name ?? id}
+                                {horseName.get(id) ?? r.candidates?.find((c) => c.id === id)?.name ?? "Caballo asignado"}
                                 {r.candidates?.some((c) => c.id === id) ? " ★" : ""}
                               </option>
                             ))}

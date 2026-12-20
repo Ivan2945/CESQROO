@@ -1,5 +1,6 @@
 import Link from "next/link";
 import CogginsImport from "./TestsActions.client";
+import { SortTh, sortRows, type SortDir } from "../SortTh";
 import RemindersPanel from "./RemindersPanel";
 import { requireClubAdmin } from "@/lib/auth/requireClubAdmin";
 import { applyClubScope } from "@/lib/db/applyClubScope";
@@ -32,7 +33,7 @@ export const maxDuration = 60;
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
-type SP = { estado?: string; q?: string; club?: string };
+type SP = { estado?: string; q?: string; club?: string; sort?: string; dir?: string };
 
 const ORDER: TestStatus[] = ["positive", "expired", "none", "expiring", "valid"];
 const FILTERS: { key: TestStatus | ""; label: string }[] = [
@@ -99,6 +100,21 @@ export default async function CogginsPage({ searchParams }: { searchParams?: Pro
     .filter((r) => !q || String(r.h.name ?? "").toLowerCase().includes(q) || String(r.h.microchip ?? "").includes(q) || String(r.h.reg_number ?? "").toLowerCase().includes(q))
     .sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status) || (a.t?.expires_on ?? "").localeCompare(b.t?.expires_on ?? "") || String(a.h.name).localeCompare(String(b.h.name)));
 
+  const sort = sp.sort ?? "";
+  const dir: SortDir = sp.dir === "desc" ? "desc" : "asc";
+  type Row = (typeof visible)[number];
+  const sortKeys: Record<string, (r: Row) => string | number | null> = {
+    estado: (r) => `${ORDER.indexOf(r.status)}-${r.t?.expires_on ?? "9999"}`,
+    caballo: (r) => r.h.name,
+    club: (r) => r.h.clubs?.name ?? null,
+    fecha: (r) => r.t?.test_date ?? null,
+    vence: (r) => r.t?.expires_on ?? null,
+    folio: (r) => r.t?.reg_number ?? null,
+  };
+  const sortedVisible = sortKeys[sort] ? sortRows(visible, sortKeys[sort], dir) : visible;
+  const sortParams = { estado, q, club: clubFilter };
+  const sortTh = (label: string, col: string) => <SortTh label={label} col={col} sort={sort} dir={dir} basePath="/club/tests" params={sortParams} />;
+
   const link = (next: Partial<SP>) => {
     const p = new URLSearchParams();
     const e = next.estado !== undefined ? next.estado : estado;
@@ -106,6 +122,8 @@ export default async function CogginsPage({ searchParams }: { searchParams?: Pro
     if (e) p.set("estado", e);
     if (q) p.set("q", q);
     if (c) p.set("club", c);
+    if (sp.sort) p.set("sort", sp.sort);
+    if (sp.dir) p.set("dir", sp.dir);
     const s = p.toString();
     return `/club/tests${s ? `?${s}` : ""}`;
   };
@@ -188,6 +206,8 @@ export default async function CogginsPage({ searchParams }: { searchParams?: Pro
           </div>
           <form method="get" className="flex flex-wrap gap-2">
             {estado ? <input type="hidden" name="estado" value={estado} /> : null}
+            {sp.sort ? <input type="hidden" name="sort" value={sp.sort} /> : null}
+            {sp.dir ? <input type="hidden" name="dir" value={sp.dir} /> : null}
             {isAdmin ? (
               <select name="club" defaultValue={clubFilter} className={input + " w-48"}>
                 <option value="">Todos los clubes</option>
@@ -210,17 +230,17 @@ export default async function CogginsPage({ searchParams }: { searchParams?: Pro
             <table className="w-full text-sm">
               <thead>
                 <tr className={thead}>
-                  <th className={th}>Estado</th>
-                  <th className={th}>Caballo</th>
-                  {showClub ? <th className={th}>Club</th> : null}
-                  <th className={th}>Fecha</th>
-                  <th className={th}>Vence</th>
-                  <th className={th}>Folio</th>
+                  {sortTh("Estado", "estado")}
+                  {sortTh("Caballo", "caballo")}
+                  {showClub ? sortTh("Club", "club") : null}
+                  {sortTh("Fecha", "fecha")}
+                  {sortTh("Vence", "vence")}
+                  {sortTh("Folio", "folio")}
                   <th className={th}></th>
                 </tr>
               </thead>
               <tbody>
-                {visible.map(({ h, t, status }) => {
+                {sortedVisible.map(({ h, t, status }) => {
                   const left = t ? daysBetween(today, t.expires_on) : null;
                   return (
                     <tr key={h.id} className={"border-b border-slate-100 dark:border-slate-800 " + TEST_BADGE[status].row}>
@@ -266,7 +286,7 @@ export default async function CogginsPage({ searchParams }: { searchParams?: Pro
         ) : (
           <p className={muted}>Sin caballos en este filtro.</p>
         )}
-        <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">Solo se muestran caballos activos. Se toma el Coggins más reciente de cada caballo.</p>
+        <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">Se muestran caballos activos e inactivos. Se toma el Coggins más reciente de cada caballo.</p>
       </section>
     </div>
   );

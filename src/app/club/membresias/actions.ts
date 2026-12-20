@@ -50,12 +50,14 @@ async function recomputeHorseFees(membershipId: string, extraHorseFee: number) {
   }
 }
 
-async function checkHorse(horseId: string, clubId: string, isAdmin: boolean) {
+async function checkHorse(horseId: string, clubId: string, isAdmin: boolean, riderId: string) {
   const { data: horse, error } = await supabaseAdmin.from("horses").select("id, club_id").eq("id", horseId).maybeSingle();
   if (error) return error.message;
   if (!horse) return "Caballo no encontrado.";
-  if (!isAdmin && horse.club_id !== clubId) return "El caballo debe pertenecer a su club.";
-  return null;
+  if (isAdmin || horse.club_id === clubId) return null;
+  const { count } = await supabaseAdmin.from("rider_horses").select("horse_id", { count: "exact", head: true }).eq("rider_id", riderId).eq("horse_id", horseId);
+  if (count) return null;
+  return "El caballo debe pertenecer a su club o estar vinculado al jinete.";
 }
 
 async function attachHorse(membershipId: string, clubId: string, riderId: string, horseId: string, userId: string, extraHorseFee: number) {
@@ -84,9 +86,13 @@ async function attachHorse(membershipId: string, clubId: string, riderId: string
     if (error) return error.message;
   }
 
-  await supabaseAdmin
-    .from("rider_horses")
-    .upsert({ club_id: clubId, rider_id: riderId, horse_id: horseId }, { onConflict: "club_id,rider_id,horse_id", ignoreDuplicates: true });
+  const { data: horseRow } = await supabaseAdmin.from("horses").select("club_id").eq("id", horseId).maybeSingle();
+  const { count: linked } = await supabaseAdmin.from("rider_horses").select("horse_id", { count: "exact", head: true }).eq("rider_id", riderId).eq("horse_id", horseId);
+  if (!linked) {
+    await supabaseAdmin
+      .from("rider_horses")
+      .upsert({ club_id: horseRow?.club_id ?? clubId, rider_id: riderId, horse_id: horseId }, { onConflict: "club_id,rider_id,horse_id", ignoreDuplicates: true });
+  }
 
   await recomputeHorseFees(membershipId, extraHorseFee);
   return null;
@@ -119,7 +125,7 @@ export async function registerMemberAction(input: {
     if (rider.club_id !== clubId) return { ok: false, message: "El jinete no pertenece a este club." };
 
     if (input.horseId) {
-      const bad = await checkHorse(input.horseId, clubId, ctx.isAdmin);
+      const bad = await checkHorse(input.horseId, clubId, ctx.isAdmin, input.riderId);
       if (bad) return { ok: false, message: bad };
     }
 
@@ -183,7 +189,7 @@ export async function addHorseAction(membershipId: string, horseId: string): Pro
     if (!season) return { ok: false, message: "Temporada no encontrada." };
     if (!season.registration_open && !ctx.isAdmin) return { ok: false, message: "El registro de esta temporada está cerrado." };
 
-    const bad = await checkHorse(horseId, m.club_id, ctx.isAdmin);
+    const bad = await checkHorse(horseId, m.club_id, ctx.isAdmin, m.rider_id);
     if (bad) return { ok: false, message: bad };
 
     const err = await attachHorse(m.id, m.club_id, m.rider_id, horseId, ctx.userId, season.extra_horse_fee_mxn);
@@ -298,6 +304,16 @@ export async function bulkRegisterAction(input: { seasonId: string; clubId?: str
     ]);
     const riderIds = new Set((clubRiders ?? []).map((r) => r.id as string));
     const horseIds = new Set((clubHorses ?? []).map((h) => h.id as string));
+    const linkedByRider = new Map<string, Set<string>>();
+    const riderIdList = [...riderIds];
+    for (let i = 0; i < riderIdList.length; i += 200) {
+      const { data: ls } = await supabaseAdmin.from("rider_horses").select("rider_id, horse_id").in("rider_id", riderIdList.slice(i, i + 200));
+      for (const l of ls ?? []) {
+        const set = linkedByRider.get(l.rider_id as string) ?? new Set<string>();
+        set.add(l.horse_id as string);
+        linkedByRider.set(l.rider_id as string, set);
+      }
+    }
     const createdHorses = new Map<string, string>();
 
     const results: BulkResult[] = [];
@@ -328,7 +344,7 @@ export async function bulkRegisterAction(input: { seasonId: string; clubId?: str
         for (const h of item.horses ?? []) {
           let hid = h.horseId ?? null;
           if (hid) {
-            if (!horseIds.has(hid)) throw new Error("Un caballo no pertenece a este club.");
+            if (!ctx.isAdmin && !horseIds.has(hid) && !linkedByRider.get(riderId)?.has(hid)) throw new Error("Un caballo no pertenece a este club ni está vinculado al jinete.");
           } else {
             const name = (h.horseName ?? "").trim().replace(/\s+/g, " ");
             if (!name) continue;

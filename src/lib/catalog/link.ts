@@ -346,8 +346,8 @@ export async function syncRiderHorses(entries?: Entry[]) {
     const r = rMap.get(p.rider);
     const h = hMap.get(p.horse);
     if (!r || !h) continue;
-    const club = rClub.get(r);
-    if (!club || club !== hClub.get(h)) continue;
+    const club = hClub.get(h) ?? rClub.get(r);
+    if (!club) continue;
     rows.set(`${r}|${h}`, { club_id: club, rider_id: r, horse_id: h });
   }
   const all = [...rows.values()];

@@ -33,6 +33,7 @@ declare
   ks uuid;
   ds uuid;
   fk record;
+  rh record;
 begin
   if p_keep = p_dup then raise exception 'Seleccione dos caballos distintos.'; end if;
   select * into v_keep from public.horses where id = p_keep;
@@ -58,9 +59,23 @@ begin
     execute 'update public.horse_tests_archive set horse_id = $1 where horse_id = $2' using p_keep, p_dup;
   end if;
 
-  insert into public.rider_horses (club_id, rider_id, horse_id, relationship)
-  select club_id, rider_id, p_keep, relationship from public.rider_horses where horse_id = p_dup
-  on conflict do nothing;
+  for rh in select l.*, coalesce(r.full_name, r.first_name || ' ' || r.last_name) as rider_label
+           from public.rider_horses l left join public.riders r on r.id = l.rider_id
+           where l.horse_id = p_dup loop
+    begin
+      insert into public.rider_horses (club_id, rider_id, horse_id, relationship)
+      values (v_keep.club_id, rh.rider_id, p_keep, rh.relationship)
+      on conflict do nothing;
+    exception when foreign_key_violation then
+      begin
+        insert into public.rider_horses (club_id, rider_id, horse_id, relationship)
+        values (rh.club_id, rh.rider_id, p_keep, rh.relationship)
+        on conflict do nothing;
+      exception when foreign_key_violation then
+        raise exception 'No se pudo pasar el jinete % al caballo que se conserva.', rh.rider_label;
+      end;
+    end;
+  end loop;
   delete from public.rider_horses where horse_id = p_dup;
 
   for m in select distinct membership_id from public.circuit_membership_horses where horse_id = p_dup loop
@@ -122,6 +137,7 @@ declare
   ks uuid;
   ds uuid;
   fk record;
+  rh record;
 begin
   if p_keep = p_dup then raise exception 'Seleccione dos jinetes distintos.'; end if;
   select * into v_keep from public.riders where id = p_keep;
@@ -129,9 +145,23 @@ begin
   select * into v_dup from public.riders where id = p_dup;
   if not found then raise exception 'Jinete duplicado no encontrado.'; end if;
 
-  insert into public.rider_horses (club_id, rider_id, horse_id, relationship)
-  select club_id, p_keep, horse_id, relationship from public.rider_horses where rider_id = p_dup
-  on conflict do nothing;
+  for rh in select l.*, h.name as horse_label
+           from public.rider_horses l left join public.horses h on h.id = l.horse_id
+           where l.rider_id = p_dup loop
+    begin
+      insert into public.rider_horses (club_id, rider_id, horse_id, relationship)
+      values (rh.club_id, p_keep, rh.horse_id, rh.relationship)
+      on conflict do nothing;
+    exception when foreign_key_violation then
+      begin
+        insert into public.rider_horses (club_id, rider_id, horse_id, relationship)
+        values (v_keep.club_id, p_keep, rh.horse_id, rh.relationship)
+        on conflict do nothing;
+      exception when foreign_key_violation then
+        raise exception 'No se pudo pasar el caballo % al jinete que se conserva.', rh.horse_label;
+      end;
+    end;
+  end loop;
   delete from public.rider_horses where rider_id = p_dup;
 
   for dm in select * from public.circuit_memberships where rider_id = p_dup loop

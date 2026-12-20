@@ -134,25 +134,21 @@ export async function linkRiderToHorseAction(horseId: string, formData: FormData
 
   if (!club_id) throw new Error("club_id is required.");
 
-  // Extra safety: ensure rider belongs to same club_id
-  const { data: rider, error: riderErr } = await supabase
-    .from("riders")
-    .select("id, club_id")
-    .eq("id", riderId)
-    .single();
+  const { data: horseRow } = await supabaseAdmin.from("horses").select("id, club_id").eq("id", horseId).maybeSingle();
+  if (!horseRow) throw new Error("Caballo no encontrado.");
+  if (profile.role !== "admin" && horseRow.club_id !== club_id) throw new Error("Sin acceso a este caballo.");
 
-  if (riderErr) throw new Error(riderErr.message);
-  if (!rider) throw new Error("Rider not found.");
-  if (rider.club_id !== club_id) throw new Error("Rider and horse must belong to the same club.");
+  const { data: rider } = await supabaseAdmin.from("riders").select("id").eq("id", riderId).maybeSingle();
+  if (!rider) throw new Error("Jinete no encontrado.");
 
-  const { error } = await supabase.from("rider_horses").insert({
-    club_id,
+  const { error } = await supabaseAdmin.from("rider_horses").insert({
+    club_id: horseRow.club_id,
     rider_id: riderId,
     horse_id: horseId,
     relationship,
   });
 
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(/duplicate key/i.test(error.message) ? "Ese jinete ya está vinculado a este caballo." : error.message);
 
   revalidatePath(`/club/horses/${horseId}`);
   revalidatePath(`/club/riders/${riderId}`);
@@ -168,10 +164,13 @@ export async function unlinkRiderFromHorseAction(horseId: string, riderId: strin
 
   if (!club_id) throw new Error("club_id is required.");
 
-  const { error } = await supabase
+  const { data: horseRow } = await supabaseAdmin.from("horses").select("id, club_id").eq("id", horseId).maybeSingle();
+  if (!horseRow) throw new Error("Caballo no encontrado.");
+  if (profile.role !== "admin" && horseRow.club_id !== club_id) throw new Error("Sin acceso a este caballo.");
+
+  const { error } = await supabaseAdmin
     .from("rider_horses")
     .delete()
-    .eq("club_id", club_id)
     .eq("horse_id", horseId)
     .eq("rider_id", riderId);
 

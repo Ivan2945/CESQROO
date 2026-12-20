@@ -2,6 +2,8 @@ import { byName, riderName } from "@/lib/names";
 import Link from "next/link";
 import { requireClubAdmin } from "@/lib/auth/requireClubAdmin";
 import { applyClubScope } from "@/lib/db/applyClubScope";
+import { fetchAllPages } from "@/lib/db/fetchAllPages";
+import { supabaseAdmin } from "@/lib/supabase/admin";
 import { linkRiderToHorseAction, unlinkRiderFromHorseAction, updateHorseAction } from "../actions";
 import { createHorseTestAction, updateHorseTestAction } from "../tests-actions";
 import MoveHorseClub from "./MoveHorseClub";
@@ -41,6 +43,9 @@ type RiderRow = {
   last_name: string;
   full_name: string | null;
   status: string | null;
+  reg_number: string | null;
+  club_id: string | null;
+  clubs: { name: string } | null;
 };
 
 export default async function HorseDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -71,44 +76,27 @@ export default async function HorseDetailPage({ params }: { params: Promise<{ id
 
   const isAdmin = profile.role === "admin";
 
-  let linksQuery = supabase.from("rider_horses").select("rider_id, relationship, created_at").eq("horse_id", horseId);
-
-  linksQuery = applyClubScope(linksQuery, profile, clubId);
-
-  const { data: links, error: linksErr } = await linksQuery;
+  const { data: links, error: linksErr } = await supabaseAdmin.from("rider_horses").select("rider_id, relationship, created_at").eq("horse_id", horseId);
   if (linksErr) throw new Error(linksErr.message);
 
   const typedLinks = (links ?? []) as RiderHorseLinkRow[];
   const riderIds = typedLinks.map((l) => l.rider_id);
-
-  let linkedRidersQuery = supabase
-    .from("riders")
-    .select("id, first_name, last_name, full_name, status")
-    .in("id", riderIds.length ? riderIds : ["00000000-0000-0000-0000-000000000000"])
-    .order("last_name", { ascending: true });
-
-  linkedRidersQuery = applyClubScope(linkedRidersQuery, profile, clubId);
-
-  const { data: linkedRidersRaw, error: ridersErr } = riderIds.length
-    ? await linkedRidersQuery
-    : ({ data: [], error: null } as { data: RiderRow[]; error: null });
-
-  if (ridersErr) throw new Error(ridersErr.message);
-
-  const linkedById = new Map<string, RiderRow>(((linkedRidersRaw ?? []) as RiderRow[]).map((r) => [r.id, r] as const));
-
-  let allRidersQuery = supabase
-    .from("riders")
-    .select("id, first_name, last_name, full_name, status")
-    .order("last_name", { ascending: true });
-
-  allRidersQuery = applyClubScope(allRidersQuery, profile, clubId);
-
-  const { data: allRiders, error: allRErr } = await allRidersQuery;
-  if (allRErr) throw new Error(allRErr.message);
-
   const linkedSet = new Set(riderIds);
-  const availableRiders = ((allRiders ?? []) as RiderRow[]).filter((r) => !linkedSet.has(r.id) && isTracked(r.status)).sort(byName(riderName));
+
+  const allRiders: RiderRow[] = await fetchAllPages<any>((from, to) =>
+    supabaseAdmin
+      .from("riders")
+      .select("id, first_name, last_name, full_name, status, reg_number, club_id, clubs:club_id ( name )")
+      .order("id", { ascending: true })
+      .range(from, to)
+  );
+
+  const linkedById = new Map<string, RiderRow>(allRiders.filter((r) => linkedSet.has(r.id)).map((r) => [r.id, r] as const));
+  const otherClub = (r: RiderRow) => (r.club_id !== horse.club_id ? r.clubs?.name ?? "otro club" : null);
+  const riderLabel = (r: RiderRow) => [riderName(r), r.reg_number, otherClub(r)].filter(Boolean).join(" · ");
+  const availableRiders = allRiders
+    .filter((r) => !linkedSet.has(r.id) && isTracked(r.status))
+    .sort((x, y) => Number(x.club_id !== horse.club_id) - Number(y.club_id !== horse.club_id) || byName(riderName)(x, y));
 
   let testsQuery = supabase
     .from("horse_tests")
@@ -206,6 +194,8 @@ export default async function HorseDetailPage({ params }: { params: Promise<{ id
                       )}
                       <div className="mt-0.5 flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                         {r ? <StatusBadge status={r.status} /> : null}
+                        {r?.reg_number ? <span className="font-mono">{r.reg_number}</span> : null}
+                        {r && otherClub(r) ? <span>{otherClub(r)}</span> : null}
                         {l.relationship ? <span>{l.relationship}</span> : null}
                       </div>
                     </div>
@@ -232,7 +222,7 @@ export default async function HorseDetailPage({ params }: { params: Promise<{ id
               <option value="">Seleccione jinete…</option>
               {availableRiders.map((r) => (
                 <option key={r.id} value={r.id}>
-                  {riderName(r)}
+                  {riderLabel(r)}
                 </option>
               ))}
             </select>

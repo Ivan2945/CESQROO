@@ -27,6 +27,8 @@ import {
 } from "../ui";
 import { requireClubAdmin } from "@/lib/auth/requireClubAdmin";
 import { applyClubScope } from "@/lib/db/applyClubScope";
+import { fetchAllPages } from "@/lib/db/fetchAllPages";
+import { HORSE_STATUSES } from "@/lib/recordStatus";
 
 type SearchParams = {
   q?: string;
@@ -59,6 +61,7 @@ export default async function HorsesPage({
         ).data ?? []
       : [];
 
+  const horsesPage = (from: number, to: number) => {
   let query = supabase
     .from("horses")
     .select(
@@ -78,24 +81,31 @@ export default async function HorsesPage({
       )
     `
     )
-    .order("name", { ascending: true });
+    .order("name", { ascending: true })
+    .order("id", { ascending: true });
 
   query = applyClubScope(query, profile, clubId);
 
   if (q) query = query.or(`name.ilike.%${q}%,reg_number.ilike.%${q}%,microchip.ilike.%${q}%`);
   if (status) query = query.eq("status", status);
+  else query = query.or("status.is.null,status.neq.archived");
   if (profile.role === "admin" && club) query = query.eq("club_id", club);
+  return query.range(from, to);
+  };
 
-  const { data: horses, error } = await query;
-  if (error) throw new Error(error.message);
+  const horses = await fetchAllPages<any>(horsesPage);
 
   const isAdmin = profile.role === "admin";
 
-  const horseIds = (horses ?? []).map((h: any) => h.id);
-  const { data: tests } = horseIds.length
-    ? await supabase.from("horse_tests").select("horse_id, test_date, expires_on, result").in("horse_id", horseIds)
-    : { data: [] as any[] };
-  const latest = latestByHorse((tests ?? []) as any[]);
+  const tests = horses.length
+    ? await fetchAllPages<any>((from, to) => {
+        let tq = supabase.from("horse_tests").select("horse_id, test_date, expires_on, result").order("id", { ascending: true });
+        tq = applyClubScope(tq, profile, clubId);
+        if (profile.role === "admin" && club) tq = tq.eq("club_id", club);
+        return tq.range(from, to);
+      })
+    : [];
+  const latest = latestByHorse(tests);
   const inscritos = await currentInscritos();
   const today = todayISO();
   const in30 = addDaysISO(30);
@@ -115,11 +125,12 @@ export default async function HorsesPage({
       <form method="get" className="flex flex-wrap items-end gap-3">
         <input name="q" placeholder="Buscar nombre, C#### o chip…" defaultValue={q} className={input + " w-56"} />
         <select name="status" defaultValue={status} className={input + " w-40"} aria-label="Estatus">
-          <option value="">Todos los estatus</option>
-          <option value="active">Activo</option>
-          <option value="no_compite">No compite</option>
-          <option value="inactive">Inactivo</option>
-          <option value="retired">Retirado</option>
+          <option value="">Todos (sin archivados)</option>
+          {HORSE_STATUSES.map((s) => (
+            <option key={s.value} value={s.value}>
+              {s.value === "archived" ? "Archivados" : s.label}
+            </option>
+          ))}
         </select>
         {isAdmin ? (
           <select name="club" defaultValue={club} className={input + " w-56"} aria-label="Club">
@@ -139,14 +150,14 @@ export default async function HorsesPage({
         </Link>
       </form>
 
-      <MergeSelection kind="horse" enabled={isAdmin}>
+      <MergeSelection kind="horse" enabled canMerge={isAdmin}>
       <section className={card}>
         {horses?.length ? (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className={thead}>
-                  {isAdmin ? <th className={th + " w-6"}></th> : null}
+                  <th className={th + " w-6"}></th>
                   <th className={th}>Reg.</th>
                   <th className={th}>Nombre</th>
                   {isAdmin ? <th className={th}>Club</th> : null}
@@ -160,11 +171,9 @@ export default async function HorsesPage({
               <tbody>
                 {horses.map((h: any) => (
                   <tr key={h.id} className={tr + " hover:bg-slate-50 dark:hover:bg-slate-800/50"}>
-                    {isAdmin ? (
-                      <td className={td}>
-                        <input type="checkbox" className="accent-blue-600" data-merge-id={h.id} data-merge-reg={h.reg_number ?? ""} data-merge-label={`${h.name}${h.reg_number ? ` (${h.reg_number})` : ""}${h.clubs?.name ? ` · ${h.clubs.name}` : ""}`} />
-                      </td>
-                    ) : null}
+                    <td className={td}>
+                      <input type="checkbox" className="accent-blue-600" data-merge-id={h.id} data-merge-reg={h.reg_number ?? ""} data-merge-label={`${h.name}${h.reg_number ? ` (${h.reg_number})` : ""}${h.clubs?.name ? ` · ${h.clubs.name}` : ""}`} />
+                    </td>
                     <td className={td + " " + regTag}>{h.reg_number ?? "—"}</td>
                     <td className={td}>
                       <Link href={`/club/horses/${h.id}`} className={rowLink}>

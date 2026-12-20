@@ -4,6 +4,7 @@ import RemindersPanel from "./RemindersPanel";
 import { requireClubAdmin } from "@/lib/auth/requireClubAdmin";
 import { applyClubScope } from "@/lib/db/applyClubScope";
 import { fetchAllPages } from "@/lib/db/fetchAllPages";
+import { isTracked } from "@/lib/recordStatus";
 import {
   NoClub,
   PageHeader,
@@ -85,7 +86,7 @@ export default async function CogginsPage({ searchParams }: { searchParams?: Pro
   const latest = latestByHorse(testRows);
 
   const rows = allHorses
-    .filter((h) => h.status === "active")
+    .filter((h) => isTracked(h.status))
     .map((h) => {
       const t = latest.get(h.id) ?? null;
       return { h, t, status: cogginsStatus(t, today, in30) };

@@ -5,6 +5,7 @@ import { applyClubScope } from "@/lib/db/applyClubScope";
 import { linkHorseToRiderAction, unlinkHorseFromRiderAction, updateRiderAction } from "../actions";
 import MoveRiderClub from "./MoveRiderClub";
 import { Field, NoClub, PageHeader, StatusBadge, card, danger, ghost, input, muted, page, primary, rowLink, sectionTitle } from "../../ui";
+import { RIDER_STATUSES, isTracked } from "@/lib/recordStatus";
 
 type RiderHorseLinkRow = {
   horse_id: string;
@@ -84,7 +85,7 @@ export default async function RiderDetailPage({ params }: { params: Promise<{ id
   if (allHErr) throw new Error(allHErr.message);
 
   const linkedSet = new Set(horseIds);
-  const available = ((allHorses ?? []) as HorseRow[]).filter((h) => !linkedSet.has(h.id) && h.status === "active");
+  const available = ((allHorses ?? []) as HorseRow[]).filter((h) => !linkedSet.has(h.id) && isTracked(h.status));
 
   const clubName = isAdmin ? (clubs as { id: string; name: string }[]).find((c) => c.id === rider.club_id)?.name : null;
 
@@ -123,8 +124,11 @@ export default async function RiderDetailPage({ params }: { params: Promise<{ id
             </Field>
             <Field label="Estatus">
               <select defaultValue={rider.status} name="status" className={input}>
-                <option value="active">Activo</option>
-                <option value="inactive">Inactivo</option>
+                {RIDER_STATUSES.map((s) => (
+                  <option key={s.value} value={s.value}>
+                    {s.label}
+                  </option>
+                ))}
               </select>
             </Field>
             <Field label="Correo">

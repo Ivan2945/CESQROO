@@ -5,6 +5,8 @@ import Link from "next/link";
 import { InscritoBadge, NoClub, PageHeader, StatusBadge, card, ghost, input, muted, page, primary, regTag, rowLink, td, th, thead, tr } from "../ui";
 import { requireClubAdmin } from "@/lib/auth/requireClubAdmin";
 import { applyClubScope } from "@/lib/db/applyClubScope";
+import { fetchAllPages } from "@/lib/db/fetchAllPages";
+import { RIDER_STATUSES } from "@/lib/recordStatus";
 
 type SearchParams = {
   q?: string;  status?: string;  club?: string;};
@@ -34,6 +36,7 @@ export default async function RidersPage({
         ).data ?? []
       : [];
 
+  const ridersPage = (from: number, to: number) => {
   let query = supabase
     .from("riders")
     .select(
@@ -53,7 +56,8 @@ export default async function RidersPage({
       )
     `
     )
-    .order("last_name", { ascending: true });
+    .order("last_name", { ascending: true })
+    .order("id", { ascending: true });
 
   query = applyClubScope(query, profile, clubId);
 
@@ -64,10 +68,12 @@ export default async function RidersPage({
   }
 
   if (status) query = query.eq("status", status);
+  else query = query.or("status.is.null,status.neq.archived");
   if (profile.role === "admin" && club) query = query.eq("club_id", club);
+  return query.range(from, to);
+  };
 
-  const { data: riders, error } = await query;
-  if (error) throw new Error(error.message);
+  const riders = await fetchAllPages<any>(ridersPage);
   const inscritos = await currentInscritos();
 
   const isAdmin = profile.role === "admin";
@@ -87,9 +93,12 @@ export default async function RidersPage({
       <form method="get" className="flex flex-wrap items-end gap-3">
         <input name="q" placeholder="Buscar nombre o J####…" defaultValue={q} className={input + " w-56"} />
         <select name="status" defaultValue={status} className={input + " w-40"}>
-          <option value="">Todos los estatus</option>
-          <option value="active">Activo</option>
-          <option value="inactive">Inactivo</option>
+          <option value="">Todos (sin archivados)</option>
+          {RIDER_STATUSES.map((s) => (
+            <option key={s.value} value={s.value}>
+              {s.value === "archived" ? "Archivados" : s.label}
+            </option>
+          ))}
         </select>
         {isAdmin ? (
           <select name="club" defaultValue={club} className={input + " w-56"}>
@@ -109,14 +118,14 @@ export default async function RidersPage({
         </Link>
       </form>
 
-      <MergeSelection kind="rider" enabled={isAdmin}>
+      <MergeSelection kind="rider" enabled canMerge={isAdmin}>
       <section className={card}>
         {riders?.length ? (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className={thead}>
-                  {isAdmin ? <th className={th + " w-6"}></th> : null}
+                  <th className={th + " w-6"}></th>
                   <th className={th}>Reg.</th>
                   <th className={th}>Nombre</th>
                   {isAdmin ? <th className={th}>Club</th> : null}
@@ -127,11 +136,9 @@ export default async function RidersPage({
               <tbody>
                 {[...riders].sort(byName(riderName)).map((r: any) => (
                   <tr key={r.id} className={tr + " hover:bg-slate-50 dark:hover:bg-slate-800/50"}>
-                    {isAdmin ? (
-                      <td className={td}>
-                        <input type="checkbox" className="accent-blue-600" data-merge-id={r.id} data-merge-reg={r.reg_number ?? ""} data-merge-label={`${riderName(r)}${r.reg_number ? ` (${r.reg_number})` : ""}${r.clubs?.name ? ` · ${r.clubs.name}` : ""}`} />
-                      </td>
-                    ) : null}
+                    <td className={td}>
+                      <input type="checkbox" className="accent-blue-600" data-merge-id={r.id} data-merge-reg={r.reg_number ?? ""} data-merge-label={`${riderName(r)}${r.reg_number ? ` (${r.reg_number})` : ""}${r.clubs?.name ? ` · ${r.clubs.name}` : ""}`} />
+                    </td>
                     <td className={td + " " + regTag}>{r.reg_number ?? "—"}</td>
                     <td className={td}>
                       <Link href={`/club/riders/${r.id}`} className={rowLink}>

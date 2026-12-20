@@ -32,6 +32,7 @@ declare
   v_dup record;
   ks uuid;
   ds uuid;
+  fk record;
 begin
   if p_keep = p_dup then raise exception 'Seleccione dos caballos distintos.'; end if;
   select * into v_keep from public.horses where id = p_keep;
@@ -57,9 +58,9 @@ begin
     execute 'update public.horse_tests_archive set horse_id = $1 where horse_id = $2' using p_keep, p_dup;
   end if;
 
-  update public.rider_horses r set horse_id = p_keep
-  where r.horse_id = p_dup
-    and not exists (select 1 from public.rider_horses x where x.club_id = r.club_id and x.rider_id = r.rider_id and x.horse_id = p_keep);
+  insert into public.rider_horses (club_id, rider_id, horse_id, relationship)
+  select club_id, rider_id, p_keep, relationship from public.rider_horses where horse_id = p_dup
+  on conflict do nothing;
   delete from public.rider_horses where horse_id = p_dup;
 
   for m in select distinct membership_id from public.circuit_membership_horses where horse_id = p_dup loop
@@ -91,6 +92,19 @@ begin
     notes = coalesce(nullif(notes, ''), v_dup.notes)
   where id = p_keep;
 
+  for fk in
+    select c.conrelid::regclass as tbl, a.attname as col
+    from pg_constraint c
+    join pg_attribute a on a.attrelid = c.conrelid and a.attnum = c.conkey[1]
+    where c.contype = 'f' and c.confrelid = 'public.horses'::regclass and c.conrelid <> 'public.horses'::regclass and array_length(c.conkey, 1) = 1
+  loop
+    begin
+      execute format('update %s set %I = $1 where %I = $2', fk.tbl, fk.col, fk.col) using p_keep, p_dup;
+    exception when unique_violation then
+      raise exception 'No se pudo fusionar: la tabla % ya tiene un registro equivalente para el caballo que se conserva.', fk.tbl;
+    end;
+  end loop;
+
   delete from public.horses where id = p_dup;
   return jsonb_build_object('kept', v_keep.name, 'merged', v_dup.name);
 end;
@@ -107,6 +121,7 @@ declare
   v_dup record;
   ks uuid;
   ds uuid;
+  fk record;
 begin
   if p_keep = p_dup then raise exception 'Seleccione dos jinetes distintos.'; end if;
   select * into v_keep from public.riders where id = p_keep;
@@ -114,9 +129,9 @@ begin
   select * into v_dup from public.riders where id = p_dup;
   if not found then raise exception 'Jinete duplicado no encontrado.'; end if;
 
-  update public.rider_horses r set rider_id = p_keep
-  where r.rider_id = p_dup
-    and not exists (select 1 from public.rider_horses x where x.club_id = r.club_id and x.horse_id = r.horse_id and x.rider_id = p_keep);
+  insert into public.rider_horses (club_id, rider_id, horse_id, relationship)
+  select club_id, p_keep, horse_id, relationship from public.rider_horses where rider_id = p_dup
+  on conflict do nothing;
   delete from public.rider_horses where rider_id = p_dup;
 
   for dm in select * from public.circuit_memberships where rider_id = p_dup loop
@@ -162,6 +177,19 @@ begin
     email = coalesce(nullif(email, ''), v_dup.email),
     phone = coalesce(nullif(phone, ''), v_dup.phone)
   where id = p_keep;
+
+  for fk in
+    select c.conrelid::regclass as tbl, a.attname as col
+    from pg_constraint c
+    join pg_attribute a on a.attrelid = c.conrelid and a.attnum = c.conkey[1]
+    where c.contype = 'f' and c.confrelid = 'public.riders'::regclass and c.conrelid <> 'public.riders'::regclass and array_length(c.conkey, 1) = 1
+  loop
+    begin
+      execute format('update %s set %I = $1 where %I = $2', fk.tbl, fk.col, fk.col) using p_keep, p_dup;
+    exception when unique_violation then
+      raise exception 'No se pudo fusionar: la tabla % ya tiene un registro equivalente para el jinete que se conserva.', fk.tbl;
+    end;
+  end loop;
 
   delete from public.riders where id = p_dup;
   return jsonb_build_object('kept', coalesce(v_keep.full_name, v_keep.first_name || ' ' || v_keep.last_name), 'merged', coalesce(v_dup.full_name, v_dup.first_name || ' ' || v_dup.last_name));

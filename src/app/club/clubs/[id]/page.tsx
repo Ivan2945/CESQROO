@@ -23,6 +23,7 @@ import {
   sectionTitle,
   todayISO,
 } from "../../ui";
+import { isTracked } from "@/lib/recordStatus";
 
 export const dynamic = "force-dynamic";
 
@@ -50,8 +51,8 @@ export default async function ClubDetailPage({ params }: { params: Promise<{ id:
   const inscritos = await currentInscritos();
   const today = todayISO();
   const in30 = addDaysISO(30);
-  const activeRiders = riders.filter((r) => r.status === "active");
-  const activeHorses = horses.filter((h) => h.status === "active");
+  const activeRiders = riders.filter((r) => isTracked(r.status));
+  const activeHorses = horses.filter((h) => isTracked(h.status));
   const cogginsOk = activeHorses.filter((h) => {
     const s = cogginsStatus(latest.get(h.id), today, in30);
     return s === "valid" || s === "expiring";
@@ -151,7 +152,7 @@ export default async function ClubDetailPage({ params }: { params: Promise<{ id:
                     </Link>
                     {inscritos.horses.has(h.id) ? <InscritoBadge year={inscritos.year} /> : null}
                     <span className={regTag + " ml-auto mr-2"}>{h.reg_number}</span>
-                    {h.status === "active" ? <TestBadge status={cogginsStatus(latest.get(h.id), today, in30)} /> : <StatusBadge status={h.status} />}
+                    {isTracked(h.status) ? <TestBadge status={cogginsStatus(latest.get(h.id), today, in30)} /> : <StatusBadge status={h.status} />}
                   </li>
                 ))}
               </ul>

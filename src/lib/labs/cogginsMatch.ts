@@ -1,4 +1,5 @@
 import { normalizeName, type ParsedCoggins } from "./cogginsSenasica";
+import { isTracked } from "@/lib/recordStatus";
 
 export type HorseLite = { id: string; name: string; microchip: string | null; status: string | null };
 export type Candidate = { id: string; name: string; microchip: string | null };
@@ -38,7 +39,7 @@ const cand = (h: HorseLite): Candidate => ({ id: h.id, name: h.name, microchip: 
 
 function preferActive(list: HorseLite[]) {
   if (list.length <= 1) return list;
-  const active = list.filter((h) => h.status === "active");
+  const active = list.filter((h) => isTracked(h.status));
   return active.length === 1 ? active : list;
 }
 

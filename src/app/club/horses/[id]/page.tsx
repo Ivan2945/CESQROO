@@ -27,6 +27,7 @@ import {
   thead,
   todayISO,
 } from "../../ui";
+import { HORSE_STATUSES, isTracked } from "@/lib/recordStatus";
 
 type RiderHorseLinkRow = {
   rider_id: string;
@@ -107,7 +108,7 @@ export default async function HorseDetailPage({ params }: { params: Promise<{ id
   if (allRErr) throw new Error(allRErr.message);
 
   const linkedSet = new Set(riderIds);
-  const availableRiders = ((allRiders ?? []) as RiderRow[]).filter((r) => !linkedSet.has(r.id) && r.status === "active").sort(byName(riderName));
+  const availableRiders = ((allRiders ?? []) as RiderRow[]).filter((r) => !linkedSet.has(r.id) && isTracked(r.status)).sort(byName(riderName));
 
   let testsQuery = supabase
     .from("horse_tests")
@@ -152,9 +153,11 @@ export default async function HorseDetailPage({ params }: { params: Promise<{ id
             </Field>
             <Field label="Estatus">
               <select defaultValue={horse.status} name="status" className={input}>
-                <option value="active">Activo</option>
-                <option value="no_compite">No compite</option>
-                <option value="inactive">Inactivo</option>
+                {HORSE_STATUSES.map((s) => (
+                  <option key={s.value} value={s.value}>
+                    {s.label}
+                  </option>
+                ))}
               </select>
             </Field>
             <Field label="Sexo">

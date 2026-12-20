@@ -1,6 +1,7 @@
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { sendEmail } from "@/lib/email/send";
 import { addDaysISO, latestByHorse, todayISO } from "@/lib/coggins/status";
+import { isTracked } from "@/lib/recordStatus";
 
 export type ReminderHorse = { name: string; reg: string | null; expires: string; days: number };
 export type ClubReminder = {
@@ -71,7 +72,7 @@ export async function buildReminders(onlyClubId?: string | null): Promise<ClubRe
     const expired: ReminderHorse[] = [];
     const expiring: ReminderHorse[] = [];
     for (const h of horses) {
-      if (h.club_id !== c.id || (h.status ?? "active") !== "active") continue;
+      if (h.club_id !== c.id || !isTracked(h.status)) continue;
       const t = latest.get(h.id);
       if (!t || (t.result ?? "").toUpperCase().startsWith("POSITIV")) continue;
       const row = { name: h.name, reg: h.reg_number, expires: t.expires_on, days: daysBetween(today, t.expires_on) };

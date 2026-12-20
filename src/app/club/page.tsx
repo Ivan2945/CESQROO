@@ -22,6 +22,7 @@ import {
   thead,
   todayISO,
 } from "./ui";
+import { TRACKED_STATUSES, isTracked } from "@/lib/recordStatus";
 
 export default async function ClubHome() {
   const { supabase, profile, clubId } = await requireClubAdmin();
@@ -45,10 +46,10 @@ export default async function ClubHome() {
     .order("expires_on", { ascending: true });
   testsQuery = applyClubScope(testsQuery, profile, clubId);
 
-  let ridersQuery = supabase.from("riders").select("id", { count: "exact", head: true }).eq("status", "active");
+  let ridersQuery = supabase.from("riders").select("id", { count: "exact", head: true }).in("status", TRACKED_STATUSES);
   ridersQuery = applyClubScope(ridersQuery, profile, clubId);
 
-  let horsesQuery = supabase.from("horses").select("id", { count: "exact", head: true }).eq("status", "active");
+  let horsesQuery = supabase.from("horses").select("id", { count: "exact", head: true }).in("status", TRACKED_STATUSES);
   horsesQuery = applyClubScope(horsesQuery, profile, clubId);
 
   const [testsRes, ridersRes, horsesRes] = await Promise.all([testsQuery, ridersQuery, horsesQuery]);
@@ -58,7 +59,7 @@ export default async function ClubHome() {
 
   const latestByHorse = new Map<string, any>();
   for (const t of (testsRes.data ?? []) as any[]) {
-    if (t.horses?.status && t.horses.status !== "active") continue;
+    if (t.horses && !isTracked(t.horses.status)) continue;
     const prev = latestByHorse.get(t.horse_id);
     if (!prev || t.expires_on > prev.expires_on) latestByHorse.set(t.horse_id, t);
   }

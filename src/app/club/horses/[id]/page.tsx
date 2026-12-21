@@ -112,7 +112,8 @@ export default async function HorseDetailPage({ params }: { params: Promise<{ id
 
   const today = todayISO();
   const in30 = addDaysISO(30);
-  const allClubs = ((await supabaseAdmin.from("clubs").select("id, name").order("name", { ascending: true })).data ?? []) as { id: string; name: string }[];
+  const clubRows = ((await supabaseAdmin.from("clubs").select("id, name, archived_at").order("name", { ascending: true })).data ?? []) as { id: string; name: string; archived_at: string | null }[];
+  const allClubs = clubRows.filter((c) => !c.archived_at).map((c) => ({ id: c.id, name: c.name }));
   const { data: pendingTransferRow } = await supabaseAdmin
     .from("club_transfers")
     .select("id, to_club_id")

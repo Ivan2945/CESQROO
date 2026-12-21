@@ -3,6 +3,7 @@ import { byName, riderName } from "@/lib/names";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireClubAdmin } from "@/lib/auth/requireClubAdmin";
+import ArchiveClub from "./ArchiveClub";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import ClubForm, { type ClubInfo } from "./ClubForm";
 import {
@@ -71,6 +72,7 @@ export default async function ClubDetailPage({ params }: { params: Promise<{ id:
             {club.name}
             {club.short_name ? <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-700 dark:bg-slate-700 dark:text-slate-200">{club.short_name}</span> : null}
             {club.kind === "visitante" ? <span className="rounded-full bg-violet-100 px-2 py-0.5 text-xs font-semibold text-violet-800 dark:bg-violet-900/40 dark:text-violet-300">Visitante</span> : null}
+            {club.archived_at ? <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-500 ring-1 ring-slate-300 dark:bg-slate-800 dark:text-slate-400 dark:ring-slate-600">Archivado</span> : null}
           </span>
         }
         subtitle={contact || [club.city, club.state].filter(Boolean).join(", ") || undefined}
@@ -164,6 +166,17 @@ export default async function ClubDetailPage({ params }: { params: Promise<{ id:
           </section>
         </div>
       </div>
+      {isAdmin ? (
+        <section className={card}>
+          <h2 className={sectionTitle + " mb-1"}>{club.archived_at ? "Club archivado" : "Archivar club"}</h2>
+          <p className={muted + " mb-3"}>
+            {club.archived_at
+              ? "El club y sus registros no cuentan en estadísticas, avisos ni listas de inscripción."
+              : "Archiva el club y todos sus jinetes y caballos. Se conservan sus vínculos e historial."}
+          </p>
+          <ArchiveClub clubId={club.id} clubName={club.name} archived={!!club.archived_at} />
+        </section>
+      ) : null}
     </div>
   );
 }

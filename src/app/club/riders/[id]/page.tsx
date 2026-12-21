@@ -53,7 +53,9 @@ export default async function RiderDetailPage({ params }: { params: Promise<{ id
 
   const isAdmin = profile.role === "admin";
 
-  const clubs = ((await supabaseAdmin.from("clubs").select("id, name").order("name", { ascending: true })).data ?? []) as { id: string; name: string }[];
+  const clubRows = ((await supabaseAdmin.from("clubs").select("id, name, archived_at").order("name", { ascending: true })).data ?? []) as { id: string; name: string; archived_at: string | null }[];
+  const clubs = clubRows.map((c) => ({ id: c.id, name: c.name }));
+  const targetClubs = clubRows.filter((c) => !c.archived_at).map((c) => ({ id: c.id, name: c.name }));
   const { data: pendingTransferRow } = await supabaseAdmin
     .from("club_transfers")
     .select("id, to_club_id")
@@ -209,13 +211,13 @@ export default async function RiderDetailPage({ params }: { params: Promise<{ id
       {isAdmin ? (
         <section className={card}>
           <h2 className={sectionTitle + " mb-3"}>Cambiar de club</h2>
-          <MoveRiderClub riderId={riderId} currentClubId={rider.club_id} clubs={clubs} />
+          <MoveRiderClub riderId={riderId} currentClubId={rider.club_id} clubs={targetClubs} />
         </section>
       ) : (
         <section className={card}>
           <h2 className={sectionTitle + " mb-1"}>Enviar a otro club</h2>
           <p className={muted + " mb-3"}>El jinete cambia de club cuando el club destino acepte la solicitud.</p>
-          <SendToClub kind="rider" recordId={riderId} recordName={riderName(rider)} currentClubId={rider.club_id} clubs={clubs} pendingTransfer={pendingTransfer} />
+          <SendToClub kind="rider" recordId={riderId} recordName={riderName(rider)} currentClubId={rider.club_id} clubs={targetClubs} pendingTransfer={pendingTransfer} />
         </section>
       )}
     </div>

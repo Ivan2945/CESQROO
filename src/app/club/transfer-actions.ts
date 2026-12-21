@@ -21,8 +21,9 @@ export async function requestTransferAction(kind: "horse" | "rider", recordId: s
     if (!rec) return { ok: false, message: "Registro no encontrado." };
     if (!isAdmin && rec.club_id !== clubId) return { ok: false, message: "Solo puede enviar registros de su propio club." };
     if (rec.club_id === toClubId) return { ok: false, message: "Ya pertenece a ese club." };
-    const { data: target } = await supabaseAdmin.from("clubs").select("id").eq("id", toClubId).maybeSingle();
+    const { data: target } = await supabaseAdmin.from("clubs").select("id, archived_at").eq("id", toClubId).maybeSingle();
     if (!target) return { ok: false, message: "Club destino no encontrado." };
+    if (target.archived_at) return { ok: false, message: "El club destino está archivado." };
 
     const name =
       kind === "horse"

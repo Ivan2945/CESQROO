@@ -7,8 +7,9 @@ export async function moveHorse(horseId: string, targetClubId: string, dryRun: b
   const { data: horse } = await supabaseAdmin.from("horses").select("id, club_id").eq("id", horseId).maybeSingle();
   if (!horse) throw new Error("Caballo no encontrado.");
   if (horse.club_id === targetClubId) throw new Error("El caballo ya pertenece a ese club.");
-  const { data: target } = await supabaseAdmin.from("clubs").select("id").eq("id", targetClubId).maybeSingle();
+  const { data: target } = await supabaseAdmin.from("clubs").select("id, archived_at").eq("id", targetClubId).maybeSingle();
   if (!target) throw new Error("Club destino no encontrado.");
+  if (target.archived_at) throw new Error("El club destino está archivado.");
 
   const [{ data: links }, { count: tests }, { count: memberships }] = await Promise.all([
     supabaseAdmin.from("rider_horses").select("rider_id, relationship").eq("horse_id", horseId),

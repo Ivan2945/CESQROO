@@ -29,13 +29,13 @@ export async function GET(
   // from the linked circuit club when there is one.
   const [{ data: showClubs, error: clubErr }, { data: circuitClubs }] = await Promise.all([
     supabaseAdmin.from("show_clubs").select("id, name, circuit_club_id").order("name", { ascending: true }),
-    supabaseAdmin.from("clubs").select("id, representative, coach, phone, email"),
+    supabaseAdmin.from("clubs").select("id, representative, coach, phone, email, archived_at"),
   ]);
   if (clubErr) {
     return Response.json({ error: "No se pudieron cargar los clubes." }, { status: 500 });
   }
   const cc = new Map((circuitClubs ?? []).map((c) => [c.id, c]));
-  const clubs = (showClubs ?? []).map((s) => {
+  const clubs = (showClubs ?? []).filter((s) => !(s.circuit_club_id && cc.get(s.circuit_club_id)?.archived_at)).map((s) => {
     const c = s.circuit_club_id ? cc.get(s.circuit_club_id) : null;
     return {
       id: s.id,

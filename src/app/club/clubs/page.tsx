@@ -22,13 +22,14 @@ export const revalidate = 0;
 
 export default async function AdminClubsPage({ searchParams }: { searchParams?: Promise<{ tipo?: string }> }) {
   await requireAdmin();
-  const tipo = (await searchParams)?.tipo === "visitante" ? "visitante" : "circuito";
+  const tipoParam = (await searchParams)?.tipo;
+  const tipo = tipoParam === "visitante" ? "visitante" : tipoParam === "archivado" ? "archivado" : "circuito";
 
   const supabase = await supabaseServer();
 
   const { data, error } = await supabase
     .from("clubs")
-    .select("id, name, slug, kind")
+    .select("id, name, slug, kind, archived_at")
     .order("name", { ascending: true });
 
   if (error) {
@@ -36,8 +37,10 @@ export default async function AdminClubsPage({ searchParams }: { searchParams?: 
   }
 
   const clubsRaw = data ?? [];
-  const shown = clubsRaw.filter((c) => (c.kind ?? "circuito") === tipo);
-  const visitorCount = clubsRaw.filter((c) => c.kind === "visitante").length;
+  const liveClubs = clubsRaw.filter((c) => !c.archived_at);
+  const archivedCount = clubsRaw.length - liveClubs.length;
+  const shown = tipo === "archivado" ? clubsRaw.filter((c) => c.archived_at) : liveClubs.filter((c) => (c.kind ?? "circuito") === tipo);
+  const visitorCount = liveClubs.filter((c) => c.kind === "visitante").length;
 
   const stats: ClubStat[] = await Promise.all(
     shown.map(async (club) => {
@@ -103,18 +106,22 @@ export default async function AdminClubsPage({ searchParams }: { searchParams?: 
 
   return (
     <div className={page}>
-      <PageHeader title="Clubes" subtitle={tipo === "visitante" ? `${stats.length} clubes visitantes` : `${stats.length} clubes del circuito`} />
+      <PageHeader
+        title="Clubes"
+        subtitle={tipo === "visitante" ? `${stats.length} clubes visitantes` : tipo === "archivado" ? `${stats.length} clubes archivados` : `${stats.length} clubes del circuito`}
+      />
 
       <div className="flex gap-1.5">
         {(
           [
-            ["circuito", `Circuito · ${clubsRaw.length - visitorCount}`],
+            ["circuito", `Circuito · ${liveClubs.length - visitorCount}`],
             ["visitante", `Visitantes · ${visitorCount}`],
+            ["archivado", `Archivados · ${archivedCount}`],
           ] as const
         ).map(([k, t]) => (
           <Link
             key={k}
-            href={k === "circuito" ? "/club/clubs" : "/club/clubs?tipo=visitante"}
+            href={k === "circuito" ? "/club/clubs" : `/club/clubs?tipo=${k}`}
             className={
               "rounded-lg px-3 py-1.5 text-sm font-semibold transition " +
               (tipo === k ? "bg-blue-600 text-white" : "border border-slate-300 text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800")
@@ -126,7 +133,7 @@ export default async function AdminClubsPage({ searchParams }: { searchParams?: 
       </div>
 
       <AdminQuickCreate
-        clubs={clubsRaw}
+        clubs={liveClubs}
         createClubAction={createClubAction}
         createRiderAction={createRiderActionState}
         createHorseAction={createHorseActionState}

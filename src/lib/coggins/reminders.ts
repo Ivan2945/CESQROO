@@ -53,7 +53,7 @@ async function emailsByUserId() {
 
 export async function buildReminders(onlyClubId?: string | null): Promise<ClubReminder[]> {
   const [clubs, horses, tests, profiles, emails] = await Promise.all([
-    all<{ id: string; name: string; email: string | null; kind: string | null }>("clubs", "id, name, email, kind"),
+    all<{ id: string; name: string; email: string | null; kind: string | null; archived_at: string | null }>("clubs", "id, name, email, kind, archived_at"),
     all<{ id: string; club_id: string; name: string; reg_number: string | null; status: string | null }>("horses", "id, club_id, name, reg_number, status"),
     all<{ horse_id: string; test_date: string; expires_on: string; result: string | null }>("horse_tests", "horse_id, test_date, expires_on, result"),
     all<{ user_id: string; club_id: string | null; role: string }>("profiles", "user_id, club_id, role"),
@@ -66,7 +66,7 @@ export async function buildReminders(onlyClubId?: string | null): Promise<ClubRe
 
   const out: ClubReminder[] = [];
   for (const c of clubs) {
-    if ((c.kind ?? "circuito") !== "circuito") continue;
+    if ((c.kind ?? "circuito") !== "circuito" || c.archived_at) continue;
     if (onlyClubId && c.id !== onlyClubId) continue;
 
     const expired: ReminderHorse[] = [];

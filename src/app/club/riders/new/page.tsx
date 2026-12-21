@@ -7,7 +7,7 @@ export default async function NewRiderPage() {
 
   const clubs =
     profile.role === "admin"
-      ? (await supabase.from("clubs").select("id, name").order("name", { ascending: true })).data ?? []
+      ? (await supabase.from("clubs").select("id, name").is("archived_at", null).order("name", { ascending: true })).data ?? []
       : [];
 
   return (

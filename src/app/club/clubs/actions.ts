@@ -77,3 +77,18 @@ export async function updateClubAction(clubId: string, _prev: ClubUpdateState, f
   revalidatePath("/club/clubs");
   return { ok: true, message: "Cambios guardados." };
 }
+
+export async function setClubArchivedAction(clubId: string, archive: boolean): Promise<{ ok: boolean; message: string }> {
+  const { isAdmin } = await requireClubAdmin();
+  if (!isAdmin) return { ok: false, message: "Solo un administrador puede archivar clubes." };
+  const { data, error } = await supabaseAdmin.rpc("set_club_archived", { p_club: clubId, p_archive: archive });
+  if (error) return { ok: false, message: error.message };
+  for (const p of ["/club", "/club/clubs", `/club/clubs/${clubId}`, "/club/horses", "/club/riders", "/club/tests", "/club/membresias"]) revalidatePath(p);
+  const d = (data ?? {}) as { riders?: number; horses?: number };
+  return {
+    ok: true,
+    message: archive
+      ? `Club archivado: ${d.riders ?? 0} jinete(s) y ${d.horses ?? 0} caballo(s) archivados.`
+      : `Club reactivado: ${d.riders ?? 0} jinete(s) y ${d.horses ?? 0} caballo(s) recuperaron su estatus anterior.`,
+  };
+}

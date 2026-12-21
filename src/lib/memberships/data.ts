@@ -138,10 +138,10 @@ export async function getClubRoster(clubId: string) {
   const [{ data: riders, error: rErr }, { data: horses, error: hErr }] = await Promise.all([
     supabaseAdmin
       .from("riders")
-      .select("id, full_name, first_name, last_name, status")
+      .select("id, full_name, first_name, last_name, status, reg_number")
       .eq("club_id", clubId)
       .order("last_name", { ascending: true }),
-    supabaseAdmin.from("horses").select("id, name, status").eq("club_id", clubId).order("name", { ascending: true }),
+    supabaseAdmin.from("horses").select("id, name, status, reg_number").eq("club_id", clubId).order("name", { ascending: true }),
   ]);
   if (rErr) throw new Error(rErr.message);
   if (hErr) throw new Error(hErr.message);
@@ -170,11 +170,11 @@ export async function getClubRoster(clubId: string) {
     links: linkMap,
     riders: (riders ?? [])
       .filter((r) => (r.status ?? "active") === "active")
-      .map((r) => ({ id: r.id as string, name: (r.full_name as string) || [r.first_name, r.last_name].filter(Boolean).join(" ") })),
+      .map((r) => ({ id: r.id as string, name: (r.full_name as string) || [r.first_name, r.last_name].filter(Boolean).join(" "), reg: (r.reg_number as string | null) ?? undefined })),
     horses: [
       ...(horses ?? [])
         .filter((h) => (h.status ?? "active") === "active")
-        .map((h) => ({ id: h.id as string, name: h.name as string })),
+        .map((h) => ({ id: h.id as string, name: h.name as string, reg: (h.reg_number as string | null) ?? undefined })),
       ...others
         .filter((h) => (h.status ?? "active") === "active")
         .sort((x, y) => x.name.localeCompare(y.name))

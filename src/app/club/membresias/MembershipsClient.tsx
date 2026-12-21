@@ -13,6 +13,7 @@ import {
   saveSeasonAction,
   setMembershipStatusAction,
 } from "./actions";
+import SearchPick from "../SearchPick";
 
 const input =
   "rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-600 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100";
@@ -22,7 +23,7 @@ const primary = "rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-whi
 const ghost =
   "rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800";
 
-type Option = { id: string; name: string };
+type Option = { id: string; name: string; reg?: string };
 
 function money(n: number) {
   return new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 }).format(n);
@@ -63,6 +64,8 @@ export default function MembershipsClient({
   const [horseId, setHorseId] = useState("");
   const [newRider, setNewRider] = useState("");
   const [newHorse, setNewHorse] = useState("");
+  const [riderQuery, setRiderQuery] = useState("");
+  const [horseQuery, setHorseQuery] = useState("");
   const [registeredOn, setRegisteredOn] = useState("");
   const [showCancelled, setShowCancelled] = useState(false);
 
@@ -177,40 +180,66 @@ export default function MembershipsClient({
             <div className="flex flex-wrap items-end gap-3">
               <label className={label}>
                 <span>Jinete</span>
-                <select className={input} style={{ minWidth: 220 }} value={riderId} onChange={(e) => setRiderId(e.target.value)}>
-                  <option value="">Seleccione…</option>
-                  <option value="__new__">+ Crear jinete nuevo…</option>
-                  {availableRiders.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.name}
-                    </option>
-                  ))}
-                </select>
+                <SearchPick
+                  className="min-w-64"
+                  items={availableRiders.map((r) => ({ id: r.id, label: r.name, hint: r.reg }))}
+                  query={riderQuery}
+                  selected={riderId === "__new__" ? "new" : riderId ? "existing" : null}
+                  placeholder="Escriba el nombre del jinete…"
+                  onQueryChange={(t) => {
+                    setRiderQuery(t);
+                    setRiderId("");
+                    setNewRider("");
+                  }}
+                  onPick={(it) => {
+                    setRiderId(it.id);
+                    setRiderQuery(it.label);
+                    const linked = (roster.links[it.id] ?? []).filter((id) => roster.horses.some((h) => h.id === id));
+                    if (linked.length === 1 && !horseId) {
+                      const h = roster.horses.find((x) => x.id === linked[0])!;
+                      setHorseId(h.id);
+                      setHorseQuery(h.name);
+                    }
+                  }}
+                  onCreate={(t) => {
+                    setRiderId("__new__");
+                    setNewRider(t);
+                    setRiderQuery(t);
+                  }}
+                  createLabel={(t) => `Crear jinete nuevo "${t}"`}
+                />
               </label>
-              {riderId === "__new__" ? (
-                <label className={label}>
-                  <span>Nombre completo del jinete</span>
-                  <input className={input} style={{ minWidth: 220 }} autoFocus value={newRider} onChange={(e) => setNewRider(e.target.value)} />
-                </label>
-              ) : null}
               <label className={label}>
                 <span>Caballo (opcional)</span>
-                <select className={input} style={{ minWidth: 220 }} value={horseId} onChange={(e) => setHorseId(e.target.value)}>
-                  <option value="">Sin caballo</option>
-                  <option value="__new__">+ Crear caballo nuevo…</option>
-                  {roster.horses.map((h) => (
-                    <option key={h.id} value={h.id}>
-                      {h.name}
-                    </option>
-                  ))}
-                </select>
+                <SearchPick
+                  className="min-w-64"
+                  items={(riderId && riderId !== "__new__"
+                    ? [
+                        ...roster.horses.filter((h) => (roster.links[riderId] ?? []).includes(h.id)),
+                        ...roster.horses.filter((h) => !(roster.links[riderId] ?? []).includes(h.id)),
+                      ]
+                    : roster.horses
+                  ).map((h) => ({ id: h.id, label: h.name, hint: riderId && (roster.links[riderId] ?? []).includes(h.id) ? `${h.reg ?? ""} · vinculado`.replace(/^ · /, "") : h.reg }))}
+                  query={horseQuery}
+                  selected={horseId === "__new__" ? "new" : horseId ? "existing" : null}
+                  placeholder="Escriba el nombre del caballo…"
+                  onQueryChange={(t) => {
+                    setHorseQuery(t);
+                    setHorseId("");
+                    setNewHorse("");
+                  }}
+                  onPick={(it) => {
+                    setHorseId(it.id);
+                    setHorseQuery(it.label);
+                  }}
+                  onCreate={(t) => {
+                    setHorseId("__new__");
+                    setNewHorse(t);
+                    setHorseQuery(t);
+                  }}
+                  createLabel={(t) => `Crear caballo nuevo "${t}"`}
+                />
               </label>
-              {horseId === "__new__" ? (
-                <label className={label}>
-                  <span>Nombre del caballo</span>
-                  <input className={input} style={{ minWidth: 200 }} value={newHorse} onChange={(e) => setNewHorse(e.target.value)} />
-                </label>
-              ) : null}
               {isAdmin ? (
                 <label className={label}>
                   <span>Fecha de registro</span>
@@ -246,6 +275,8 @@ export default function MembershipsClient({
                       setHorseId("");
                       setNewRider("");
                       setNewHorse("");
+                      setRiderQuery("");
+                      setHorseQuery("");
                       setRegisteredOn("");
                     }
                   )
@@ -346,6 +377,7 @@ function MemberRow({
   run: (fn: () => Promise<{ ok: boolean; message?: string } | null>, onOk?: () => void) => void;
 }) {
   const [newHorse, setNewHorse] = useState("");
+  const [horseQuery, setHorseQuery] = useState("");
   const activeHorses = m.horses.filter((h) => h.status === "active");
   const taken = new Set(activeHorses.map((h) => h.horse_id));
   const options = horses.filter((h) => !taken.has(h.id));
@@ -387,18 +419,33 @@ function MemberRow({
         </div>
         {canEdit && !cancelled && options.length > 0 ? (
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <select className={input + " py-1 text-xs"} value={newHorse} onChange={(e) => setNewHorse(e.target.value)}>
-              <option value="">Agregar caballo…</option>
-              {options.map((h) => (
-                <option key={h.id} value={h.id}>
-                  {h.name}
-                </option>
-              ))}
-            </select>
+            <SearchPick
+              className="w-56"
+              items={options.map((h) => ({ id: h.id, label: h.name, hint: h.reg }))}
+              query={horseQuery}
+              selected={newHorse ? "existing" : null}
+              placeholder="Agregar caballo…"
+              onQueryChange={(t) => {
+                setHorseQuery(t);
+                setNewHorse("");
+              }}
+              onPick={(it) => {
+                setNewHorse(it.id);
+                setHorseQuery(it.label);
+              }}
+            />
             <button
               className={ghost}
               disabled={busy || !newHorse}
-              onClick={() => run(() => addHorseAction(m.id, newHorse), () => setNewHorse(""))}
+              onClick={() =>
+                run(
+                  () => addHorseAction(m.id, newHorse),
+                  () => {
+                    setNewHorse("");
+                    setHorseQuery("");
+                  }
+                )
+              }
             >
               Agregar · {nextFee === 0 ? "incluido" : money(nextFee)}
             </button>

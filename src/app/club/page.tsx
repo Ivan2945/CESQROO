@@ -24,6 +24,8 @@ import {
 } from "./ui";
 import { TRACKED_STATUSES, isTracked } from "@/lib/recordStatus";
 import TransfersPanel from "./TransfersPanel";
+import { circuitClubs } from "@/lib/circuitClubs";
+import { fetchAllPages } from "@/lib/db/fetchAllPages";
 
 export default async function ClubHome() {
   const { supabase, profile, clubId } = await requireClubAdmin();
@@ -41,25 +43,33 @@ export default async function ClubHome() {
     clubName = (data as any)?.name ?? null;
   }
 
-  let testsQuery = supabase
-    .from("horse_tests")
-    .select("id, horse_id, test_type, test_date, expires_on, result, horses:horse_id ( id, name, status ), clubs:club_id ( id, name )")
-    .order("expires_on", { ascending: true });
-  testsQuery = applyClubScope(testsQuery, profile, clubId);
+  const circuitIds = isAdmin && !clubId ? (await circuitClubs()).map((c) => c.id) : null;
+
+  const testsPromise = fetchAllPages<any>((from, to) => {
+    let q = supabase
+      .from("horse_tests")
+      .select("id, horse_id, test_type, test_date, expires_on, result, horses:horse_id ( id, name, status ), clubs:club_id ( id, name )")
+      .order("expires_on", { ascending: true })
+      .order("id", { ascending: true });
+    q = applyClubScope(q, profile, clubId);
+    if (circuitIds) q = q.in("club_id", circuitIds);
+    return q.range(from, to);
+  });
 
   let ridersQuery = supabase.from("riders").select("id", { count: "exact", head: true }).in("status", TRACKED_STATUSES);
   ridersQuery = applyClubScope(ridersQuery, profile, clubId);
+  if (circuitIds) ridersQuery = ridersQuery.in("club_id", circuitIds);
 
   let horsesQuery = supabase.from("horses").select("id", { count: "exact", head: true }).in("status", TRACKED_STATUSES);
   horsesQuery = applyClubScope(horsesQuery, profile, clubId);
+  if (circuitIds) horsesQuery = horsesQuery.in("club_id", circuitIds);
 
-  const [testsRes, ridersRes, horsesRes] = await Promise.all([testsQuery, ridersQuery, horsesQuery]);
-  if (testsRes.error) throw new Error(testsRes.error.message);
+  const [testRows, ridersRes, horsesRes] = await Promise.all([testsPromise, ridersQuery, horsesQuery]);
   if (ridersRes.error) throw new Error(ridersRes.error.message);
   if (horsesRes.error) throw new Error(horsesRes.error.message);
 
   const latestByHorse = new Map<string, any>();
-  for (const t of (testsRes.data ?? []) as any[]) {
+  for (const t of testRows) {
     if (t.horses && !isTracked(t.horses.status)) continue;
     const prev = latestByHorse.get(t.horse_id);
     if (!prev || t.expires_on > prev.expires_on) latestByHorse.set(t.horse_id, t);
@@ -78,7 +88,7 @@ export default async function ClubHome() {
     <div className={page}>
       <PageHeader
         title={greeting}
-        subtitle={clubName ?? (isAdmin ? "Vista de administrador · todos los clubes" : undefined)}
+        subtitle={clubName ?? (isAdmin ? "Vista de administrador · clubes CESQROO" : undefined)}
         action={
           <div className="flex flex-wrap gap-2">
             <Link href="/club/riders/new" className={ghost + " py-2"}>

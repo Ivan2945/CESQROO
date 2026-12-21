@@ -6,6 +6,7 @@ import { requireClubAdmin } from "@/lib/auth/requireClubAdmin";
 import { applyClubScope } from "@/lib/db/applyClubScope";
 import { fetchAllPages } from "@/lib/db/fetchAllPages";
 import { isTracked } from "@/lib/recordStatus";
+import { circuitClubs } from "@/lib/circuitClubs";
 import {
   NoClub,
   PageHeader,
@@ -76,14 +77,16 @@ export default async function CogginsPage({ searchParams }: { searchParams?: Pro
     return q.range(from, to);
   };
 
-  const [horseRows, testRows, cRes] = await Promise.all([
+  const [horseRows, testRows, clubs, importClubsRes] = await Promise.all([
     fetchAllPages<any>(horsesPage),
     fetchAllPages<any>(testsPage),
-    isAdmin ? supabase.from("clubs").select("id, name").order("name", { ascending: true }) : Promise.resolve({ data: [] as { id: string; name: string }[] }),
+    isAdmin ? circuitClubs() : Promise.resolve([] as { id: string; name: string }[]),
+    isAdmin ? supabase.from("clubs").select("id, name").is("archived_at", null).order("name", { ascending: true }) : Promise.resolve({ data: [] as { id: string; name: string }[] }),
   ]);
+  const importClubs = (importClubsRes.data ?? []) as { id: string; name: string }[];
 
-  const allHorses = horseRows;
-  const clubs = (cRes.data ?? []) as { id: string; name: string }[];
+  const circuitIds = new Set(clubs.map((c) => c.id));
+  const allHorses = isAdmin ? horseRows.filter((h) => circuitIds.has(h.club_id)) : horseRows;
   const latest = latestByHorse(testRows);
 
   const rows = allHorses
@@ -180,9 +183,9 @@ export default async function CogginsPage({ searchParams }: { searchParams?: Pro
 
       <CogginsImport
         isAdmin={isAdmin}
-        clubs={clubs}
+        clubs={importClubs}
         defaultClubId={clubFilter || clubId || ""}
-        horses={allHorses.map((h) => ({ id: h.id, name: h.name, microchip: h.microchip, status: h.status, club_id: h.club_id }))}
+        horses={horseRows.map((h) => ({ id: h.id, name: h.name, microchip: h.microchip, status: h.status, club_id: h.club_id }))}
       />
 
       <section className={card}>
@@ -286,7 +289,7 @@ export default async function CogginsPage({ searchParams }: { searchParams?: Pro
         ) : (
           <p className={muted}>Sin caballos en este filtro.</p>
         )}
-        <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">Se muestran caballos activos e inactivos. Se toma el Coggins más reciente de cada caballo.</p>
+        <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">Se muestran caballos activos e inactivos{isAdmin ? " de los clubes CESQROO" : ""}. Se toma el Coggins más reciente de cada caballo.</p>
       </section>
     </div>
   );

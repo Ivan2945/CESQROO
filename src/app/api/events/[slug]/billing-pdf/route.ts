@@ -1,7 +1,7 @@
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { canManageEventSlug } from "@/lib/auth/eventAccess";
 import { normalizeConfig } from "@/lib/events/config";
-import { memberEntryIds } from "@/lib/memberships/eligibility";
+import { memberEntryInfo } from "@/lib/memberships/eligibility";
 import { computeRiderBreakdown, nominationExemptFor, npDaysFromResults, type BillingEntry } from "@/lib/events/billing";
 import { buildStatementsPdf, type StatementClub } from "@/lib/events/exportPdf";
 
@@ -94,7 +94,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
     .in("submission_id", subIds)
     .order("created_at", { ascending: true });
   const rawEntries = (ent as EntryRow[]) ?? [];
-  const members = await memberEntryIds(event, rawEntries, nominationExemptFor(config));
+  const info = await memberEntryInfo(event, rawEntries, nominationExemptFor(config));
+  const members = info.ids;
+  const billingConfig = info.applies ? { ...config, pricing: { ...config.pricing, nominationMandatory: true } } : config;
   const entries = rawEntries.map((e) => ({ ...e, member: members.has(e.id) }));
 
   // No-shows (NP) bill like a per-day cancellation.
@@ -122,7 +124,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
     ]
       .filter(Boolean)
       .join(" · ");
-    const { riders, stmt } = computeRiderBreakdown(rows, config, npDaysByEntry);
+    const { riders, stmt } = computeRiderBreakdown(rows, billingConfig, npDaysByEntry);
     return {
       clubName: (s.club_name ?? "").toUpperCase(),
       contact,

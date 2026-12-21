@@ -6,7 +6,7 @@ import { requireClubAdmin } from "@/lib/auth/requireClubAdmin";
 import { isShowAdminFor, showClubIdsForClub } from "@/lib/auth/eventAccess";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { normalizeConfig } from "@/lib/events/config";
-import { memberEntryIds } from "@/lib/memberships/eligibility";
+import { memberEntryInfo } from "@/lib/memberships/eligibility";
 import { computeStatement, nominationExemptFor, npDaysFromResults } from "@/lib/events/billing";
 import { DeleteSubmissionButton, DeleteEntryButton, CancelEntryButton, MergeDuplicatesButton, CleanGhostsButton, SplitMultiDayButton } from "./DeleteButtons";
 import { EditEntryButton } from "./EditEntryButton";
@@ -72,17 +72,21 @@ export async function EventDetail({ id, view }: { id: string; view: "club" | "sh
 
   const subIds = (submissions ?? []).map((s) => s.id);
   let entries: Entry[] = [];
+  let membershipsApply = false;
   if (subIds.length) {
     const { data: ent } = await supabaseAdmin
       .from("event_entries")
       .select("id, submission_id, rider_id, rider_name, horse_id, horse_name, height, section, days, circuit, discount, nomination, status, is_extemp")
       .in("submission_id", subIds);
     entries = (ent as Entry[]) ?? [];
-    const members = await memberEntryIds(event, entries, nominationExemptFor(config));
+    const info = await memberEntryInfo(event, entries, nominationExemptFor(config));
+    membershipsApply = info.applies;
+    const members = info.ids;
     const ctx = await eventCogginsContext(event);
     const cog = await cogginsForShowHorses(entries.map((e) => e.horse_id ?? ""), ctx);
     entries = entries.map((e) => ({ ...e, member: members.has(e.id), coggins: e.horse_id ? cog.get(e.horse_id)?.status : "none" }));
   }
+  const billingConfig = membershipsApply ? { ...config, pricing: { ...config.pricing, nominationMandatory: true } } : config;
   const bySubmission = new Map<string, Entry[]>();
   entries.forEach((e) => {
     const arr = bySubmission.get(e.submission_id) ?? [];
@@ -199,7 +203,7 @@ export async function EventDetail({ id, view }: { id: string; view: "club" | "sh
         <div className="space-y-5">
           {(submissions as Submission[]).map((s) => {
             const rows = bySubmission.get(s.id) ?? [];
-            const stmt = computeStatement(rows, config, npDaysByEntry);
+            const stmt = computeStatement(rows, billingConfig, npDaysByEntry);
             const hIdx = (h: string) => { const i = config.heights.indexOf(h); return i < 0 ? 999 : i; };
             const dIdx = (d: string) => { const i = config.days.indexOf(d); return i < 0 ? 999 : i; };
             const dayRows = rows.flatMap((e) => {
@@ -300,12 +304,16 @@ export async function EventDetail({ id, view }: { id: string; view: "club" | "sh
                             <td className="py-2 pr-3">{e.height}</td>
                             <td className="py-2 pr-3">{e.section}</td>
                             <td className="py-2 pr-3">{day || "—"}</td>
-                            {config.fields.circuit && <td className="py-2 pr-3">{e.circuit ? "Sí" : "No"}</td>}
+                            {config.fields.circuit && <td className="py-2 pr-3">{(membershipsApply ? e.member : e.circuit) ? "Sí" : "No"}</td>}
                             {config.fields.nomination && (
                               <td className="py-2 pr-3">
                                 {e.member ? (
                                   <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
                                     Miembro
+                                  </span>
+                                ) : membershipsApply ? (
+                                  <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700 dark:bg-amber-950 dark:text-amber-300">
+                                    No inscrito
                                   </span>
                                 ) : e.nomination ? (
                                   "Sí"

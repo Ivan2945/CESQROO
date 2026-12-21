@@ -26,8 +26,16 @@ export async function memberEntryIds(
   entries: EntryForMembership[],
   isExempt: (e: EntryForMembership) => boolean = () => false
 ): Promise<Set<string>> {
+  return (await memberEntryInfo(event, entries, isExempt)).ids;
+}
+
+export async function memberEntryInfo(
+  event: EventForMembership,
+  entries: EntryForMembership[],
+  isExempt: (e: EntryForMembership) => boolean = () => false
+): Promise<{ applies: boolean; ids: Set<string> }> {
   const out = new Set<string>();
-  if (!event.series_id || !entries.length) return out;
+  if (!event.series_id) return { applies: false, ids: out };
 
   const date = event.saturday_date || event.sunday_date || new Date().toISOString().slice(0, 10);
   const year = Number(date.slice(0, 4));
@@ -38,11 +46,12 @@ export async function memberEntryIds(
     .eq("series_id", event.series_id)
     .eq("season", year)
     .maybeSingle();
-  if (!season) return out;
+  if (!season) return { applies: false, ids: out };
+  if (!entries.length) return { applies: true, ids: out };
 
   const riderIds = [...new Set(entries.map((e) => e.rider_id).filter(Boolean))] as string[];
   const horseIds = [...new Set(entries.map((e) => e.horse_id).filter(Boolean))] as string[];
-  if (!riderIds.length) return out;
+  if (!riderIds.length) return { applies: true, ids: out };
 
   const [{ data: sr }, { data: sh }] = await Promise.all([
     supabaseAdmin.from("show_riders").select("id, circuit_rider_id").in("id", riderIds),
@@ -54,7 +63,7 @@ export async function memberEntryIds(
   const masterHorse = new Map((sh ?? []).map((h) => [h.id as string, h.circuit_horse_id as string | null]));
 
   const masterRiderIds = [...new Set([...masterRider.values()].filter(Boolean))] as string[];
-  if (!masterRiderIds.length) return out;
+  if (!masterRiderIds.length) return { applies: true, ids: out };
 
   const { data: members } = await supabaseAdmin
     .from("circuit_memberships")
@@ -94,7 +103,7 @@ export async function memberEntryIds(
     const mr = masterRiderOf(e);
     if (mr && freeHorse.get(mr) === horseKey(e)) out.add(e.id);
   }
-  return out;
+  return { applies: true, ids: out };
 }
 
 export async function registeredEntryIds(

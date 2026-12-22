@@ -4,6 +4,7 @@ import { requireClubAdmin } from "@/lib/auth/requireClubAdmin";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { buildReminders, renderReminder, sendReminders, type ClubReminder, type SendSummary } from "@/lib/coggins/reminders";
 import { emailConfigured } from "@/lib/email/send";
+import { sendGlobalReport, type ReportSummary } from "@/lib/coggins/report";
 
 type Res<T> = { ok: true; data: T } | { ok: false; message: string };
 
@@ -58,6 +59,16 @@ export async function sendRemindersNowAction(clubId?: string | null): Promise<Re
     await admin();
     if (!emailConfigured()) return { ok: false, message: "El correo no está configurado (SMTP_HOST / SMTP_USER / SMTP_PASS / REMINDER_FROM)." };
     return { ok: true, data: await sendReminders({ trigger: "manual", clubId: clubId ?? null }) };
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : "Error." };
+  }
+}
+
+export async function sendReportsNowAction(): Promise<Res<ReportSummary>> {
+  try {
+    await admin();
+    if (!emailConfigured()) return { ok: false, message: "El correo no está configurado (SMTP_HOST / SMTP_USER / SMTP_PASS / REMINDER_FROM)." };
+    return { ok: true, data: await sendGlobalReport({ trigger: "manual" }) };
   } catch (e) {
     return { ok: false, message: e instanceof Error ? e.message : "Error." };
   }

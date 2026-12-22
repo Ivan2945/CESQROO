@@ -27,7 +27,7 @@ function daysBetween(a: string, b: string) {
   return Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
 }
 
-async function all<T>(table: string, cols: string, eq?: [string, string]): Promise<T[]> {
+export async function all<T>(table: string, cols: string, eq?: [string, string]): Promise<T[]> {
   const out: T[] = [];
   for (let from = 0; ; from += 1000) {
     let q = supabaseAdmin.from(table).select(cols).range(from, from + 999);
@@ -40,7 +40,7 @@ async function all<T>(table: string, cols: string, eq?: [string, string]): Promi
   return out;
 }
 
-async function emailsByUserId() {
+export async function emailsByUserId() {
   const map = new Map<string, string>();
   for (let page = 1; page <= 50; page++) {
     const { data, error } = await supabaseAdmin.auth.admin.listUsers({ page, perPage: 1000 });
@@ -128,7 +128,7 @@ ${r.expired.length ? `<h3 style="color:#b91c1c;margin:20px 0 6px">Vencidos (${r.
 ${r.expiring.length ? `<h3 style="color:#b45309;margin:20px 0 6px">Por vencer (${r.expiring.length})</h3>${table(r.expiring, "expiring")}` : ""}
 <p style="margin-top:20px"><b>¿Ya realizaron las nuevas pruebas?</b> Suban el informe de resultados de SENASICA en el portal para actualizar sus caballos; con eso dejarán de aparecer en este recordatorio.</p>
 <p><a href="${url}" style="display:inline-block;background:#2563eb;color:#ffffff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold">Actualizar Coggins</a></p>
-<p style="color:#64748b;font-size:12px;margin-top:24px">Los caballos sin Coggins vigente pueden inscribirse a los concursos, pero su inscripción queda marcada hasta presentar un Coggins vigente. Este recordatorio se envía el 1 y el 15 de cada mes.</p>
+<p style="color:#64748b;font-size:12px;margin-top:24px">Los caballos sin Coggins vigente pueden inscribirse a los concursos, pero su inscripción queda marcada hasta presentar un Coggins vigente. Este recordatorio se envía el 15 de cada mes; el día 1 se envía el reporte mensual.</p>
 </div>`;
 
   const text = [

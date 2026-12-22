@@ -2,6 +2,7 @@ import Link from "next/link";
 import CogginsImport from "./TestsActions.client";
 import { SortTh, sortRows, type SortDir } from "../SortTh";
 import RemindersPanel from "./RemindersPanel";
+import ReportPanel from "./ReportPanel";
 import { requireClubAdmin } from "@/lib/auth/requireClubAdmin";
 import { applyClubScope } from "@/lib/db/applyClubScope";
 import { fetchAllPages } from "@/lib/db/fetchAllPages";
@@ -180,6 +181,8 @@ export default async function CogginsPage({ searchParams }: { searchParams?: Pro
       </div>
 
       {isAdmin ? <RemindersPanel /> : null}
+
+      <ReportPanel isAdmin={isAdmin} />
 
       <CogginsImport
         isAdmin={isAdmin}

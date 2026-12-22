@@ -45,7 +45,7 @@ export default function RemindersPanel() {
         <div>
           <h2 className={sectionTitle}>Recordatorios por correo</h2>
           <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
-            Se envían automáticamente el 1 y el 15 de cada mes a los clubes del circuito con Coggins vencidos o por vencer en 30 días.
+            Se envían automáticamente el 15 de cada mes a los clubes del circuito con Coggins vencidos o por vencer en 30 días. El día 1 se envía el reporte mensual.
           </p>
         </div>
         <div className="flex gap-2">

@@ -1,6 +1,7 @@
 import nodemailer from "nodemailer";
 
-export type EmailInput = { to: string[]; subject: string; html: string; text?: string; bcc?: string[] };
+export type EmailAttachment = { filename: string; content: Buffer | Uint8Array; contentType?: string };
+export type EmailInput = { to: string[]; subject: string; html: string; text?: string; bcc?: string[]; attachments?: EmailAttachment[] };
 
 export function emailConfigured() {
   return !!process.env.SMTP_HOST && !!process.env.SMTP_USER && !!process.env.SMTP_PASS && !!process.env.REMINDER_FROM;
@@ -31,6 +32,7 @@ export async function sendEmail(input: EmailInput): Promise<{ ok: true; id: stri
       subject: input.subject,
       html: input.html,
       text: input.text,
+      attachments: input.attachments?.map((a) => ({ filename: a.filename, content: Buffer.from(a.content), contentType: a.contentType })),
     });
     return { ok: true, id: info.messageId ?? "" };
   } catch (e) {

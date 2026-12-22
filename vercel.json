@@ -1,5 +1,6 @@
 {
   "crons": [
-    { "path": "/api/cron/coggins-reminders", "schedule": "0 14 1,15 * *" }
+    { "path": "/api/cron/coggins-reminders", "schedule": "0 14 15 * *" },
+    { "path": "/api/cron/coggins-report", "schedule": "0 14 1 * *" }
   ]
 }

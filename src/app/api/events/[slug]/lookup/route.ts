@@ -1,5 +1,6 @@
 import { showRoster } from "@/lib/catalog/roster";
 import { eventCogginsContextBySlug } from "@/lib/coggins/eventCheck";
+import { buildClassStatusMap, lockedDays } from "@/lib/events/locks";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { LookupPayload } from "@/lib/types/events";
 
@@ -50,6 +51,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     .in("submission_id", subIds)
     .order("created_at", { ascending: true });
 
+  const { data: setups } = await supabaseAdmin
+    .from("event_class_setup").select("height, day, status").eq("event_id", event.id);
+  const classStatus = buildClassStatusMap(setups);
+
   // All show riders/horses so edits can pick/reuse any of them.
   const { riders, horses } = await showRoster(await eventCogginsContextBySlug(slug));
 
@@ -58,7 +63,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     clubName: matched[0].club_name,
     submissionId: matched[0].id,
     committedDays,
-    entries: entries ?? [],
+    entries: (entries ?? []).map((e) => ({
+      ...e,
+      canRestore: e.status === "cancelled" && lockedDays(dayState, classStatus, e.height, e.days).length === 0,
+    })),
     riders,
     horses,
   });

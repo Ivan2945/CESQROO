@@ -10,6 +10,7 @@ import { canManageEvent } from "@/lib/auth/eventAccess";
 import { after } from "next/server";
 import { linkCatalogSafe } from "@/lib/catalog/link";
 import { splitEntryByDay, uniqueDays } from "@/lib/events/splitDays";
+import { restoreEntry } from "@/lib/events/restoreEntry";
 
 async function isAdminUser() {
   const supabase = await supabaseServer();
@@ -541,17 +542,8 @@ export async function setEntryDayCancelledAction(
   if (!(await isAdminUser())) return { ok: false, message: "Solo un administrador puede cambiar el estado." };
 
   if (!cancel) {
-    const { error } = await supabaseAdmin.from("event_entries").update({ status: "active" }).eq("id", entryId);
-    if (error) return { ok: false, message: error.message };
-    // Cancelling marks the rider as a no-show (NP) for scoring; restoring must
-    // clear those NP marks so the entry is billed/counted again. Otherwise the
-    // statement sees every day as a no-show and charges nothing.
-    await supabaseAdmin
-      .from("event_results")
-      .delete()
-      .eq("event_id", eventId)
-      .eq("entry_id", entryId)
-      .eq("r1_status", "NP");
+    const restored = await restoreEntry(eventId, entryId, { lateAsExtemp: true });
+    if (!restored.ok) return { ok: false, message: restored.message };
     revalidatePath(`/admin/events/${eventId}`);
     return { ok: true, data: undefined, message: "Restaurada." };
   }

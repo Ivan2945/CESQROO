@@ -27,6 +27,8 @@ type EditRow = {
   circuit: boolean;
   discount: boolean;
   nomination: boolean;
+  cancelled: boolean;
+  canRestore: boolean;
 };
 
 const newRow = (): EditRow => ({
@@ -46,6 +48,8 @@ const newRow = (): EditRow => ({
   circuit: false,
   discount: false,
   nomination: false,
+  cancelled: false,
+  canRestore: false,
 });
 
 function fromExisting(e: ExistingEntry): EditRow {
@@ -66,6 +70,8 @@ function fromExisting(e: ExistingEntry): EditRow {
     circuit: e.circuit,
     discount: e.discount,
     nomination: e.nomination,
+    cancelled: e.status === "cancelled",
+    canRestore: !!e.canRestore,
   };
 }
 
@@ -89,6 +95,8 @@ export default function EditClient({ slug }: { slug: string }) {
   const [rows, setRows] = useState<EditRow[]>([]);
   const [deletedIds, setDeletedIds] = useState<string[]>([]);
   const [committedDays, setCommittedDays] = useState<string[]>([]);
+  const [restoringId, setRestoringId] = useState<string | null>(null);
+  const [restoreError, setRestoreError] = useState<{ id: string; msg: string } | null>(null);
 
   const config = normalizeConfig(event?.config);
 
@@ -167,6 +175,25 @@ export default function EditClient({ slug }: { slug: string }) {
   }
   const addRow = () => setRows((rs) => [...rs, newRow()]);
 
+  async function restore(id: string) {
+    setRestoreError(null);
+    setRestoringId(id);
+    try {
+      const res = await fetch(`/api/events/${slug}/restore`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ clubId, email: email.trim(), entryId: id }),
+      });
+      const data = await res.json();
+      if (!res.ok || data.error) throw new Error(data.error || "No se pudo restaurar.");
+      setRows((rs) => rs.map((r) => (r.id === id ? { ...r, cancelled: false, canRestore: false } : r)));
+    } catch (err) {
+      setRestoreError({ id, msg: (err as Error).message });
+    } finally {
+      setRestoringId(null);
+    }
+  }
+
   function toEntryInput(r: EditRow): EntryInput {
     return {
       riderId: r.riderNew ? null : r.riderId,
@@ -187,6 +214,7 @@ export default function EditClient({ slug }: { slug: string }) {
     setStatus(null);
     for (let i = 0; i < rows.length; i++) {
       const r = rows[i];
+      if (r.cancelled) continue;
       const n = i + 1;
       const hasRider = r.riderNew ? r.newRiderFirst.trim() && r.newRiderLast.trim() : !!r.riderId;
       const hasHorse = r.horseNew ? !!r.newHorseName.trim() : !!r.horseId;
@@ -205,7 +233,7 @@ export default function EditClient({ slug }: { slug: string }) {
           clubId,
           email: email.trim(),
           deletedEntryIds: deletedIds,
-          updatedEntries: rows.filter((r) => r.id).map((r) => ({ id: r.id as string, ...toEntryInput(r) })),
+          updatedEntries: rows.filter((r) => r.id && !r.cancelled).map((r) => ({ id: r.id as string, ...toEntryInput(r) })),
           addedEntries: rows.filter((r) => !r.id).map(toEntryInput),
         }),
       });
@@ -315,7 +343,7 @@ export default function EditClient({ slug }: { slug: string }) {
               <h2 className="text-lg font-semibold text-slate-900">Participaciones</h2>
               <CountPills
                 counts={summarizeCounts(
-                  rows.map((r) => ({
+                  rows.filter((r) => !r.cancelled).map((r) => ({
                     riderId: r.riderNew ? null : r.riderId,
                     riderName: r.riderNew ? `${r.newRiderFirst} ${r.newRiderLast}` : r.riderId ? r.riderQuery : "",
                     horseId: r.horseNew ? null : r.horseId,
@@ -332,24 +360,49 @@ export default function EditClient({ slug }: { slug: string }) {
                 // locked for non-admins: its rider/horse/class/section can't
                 // change and the committed day can't be toggled. Still-open days
                 // remain editable, and brand-new rows are fully editable.
-                const locked = !!r.id && r.days.some((d) => committedDays.includes(d));
+                const locked = !r.cancelled && !!r.id && r.days.some((d) => committedDays.includes(d));
+                const frozen = locked || r.cancelled;
                 return (
-                  <div key={r.id ?? `new-${i}`} className="rounded-lg border border-slate-200 bg-slate-50/60 p-4">
+                  <div key={r.id ?? `new-${i}`} className={"rounded-lg border p-4 " + (r.cancelled ? "border-slate-300 bg-slate-200/70" : "border-slate-200 bg-slate-50/60")}>
                     <div className="mb-3 flex items-center justify-between">
-                      <span className="text-sm font-bold tracking-wide text-blue-700">
+                      <span className={"text-sm font-bold tracking-wide " + (r.cancelled ? "text-slate-500" : "text-blue-700")}>
                         Participación {i + 1} {r.id ? "" : "(nueva)"}
                         {locked && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">🔒 Día cerrado</span>}
+                        {r.cancelled && <span className="ml-2 rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-700">Cancelada</span>}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => removeRow(i)}
-                        disabled={locked}
-                        title={locked ? "Día cerrado — para cancelar use la página de Día en Curso" : undefined}
-                        className="rounded-md border border-red-200 px-2.5 py-1 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
-                      >
-                        Eliminar
-                      </button>
+                      {r.cancelled ? (
+                        r.canRestore && (
+                          <button
+                            type="button"
+                            onClick={() => restore(r.id as string)}
+                            disabled={working || restoringId !== null}
+                            className="rounded-md border border-emerald-300 bg-white px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-60"
+                          >
+                            {restoringId === r.id ? "Restaurando…" : "Restaurar"}
+                          </button>
+                        )
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => removeRow(i)}
+                          disabled={locked}
+                          title={locked ? "Día cerrado — para cancelar use la página de Día en Curso" : undefined}
+                          className="rounded-md border border-red-200 px-2.5 py-1 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          Eliminar
+                        </button>
+                      )}
                     </div>
+                    {r.cancelled && (
+                      <p className="mb-3 text-xs text-slate-600">
+                        {r.canRestore
+                          ? "Esta participación está cancelada. Puede restaurarla mientras las listas del día no se hayan cerrado."
+                          : "Esta participación está cancelada y las listas del día ya están cerradas. Para restaurarla, contacte al organizador."}
+                      </p>
+                    )}
+                    {restoreError && restoreError.id === r.id && (
+                      <p className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">{restoreError.msg}</p>
+                    )}
                     {locked && (
                       <p className="mb-3 text-xs text-amber-700">
                         Esta participación ya está en un día cerrado: no se puede cambiar jinete, caballo, altura ni sección.
@@ -357,12 +410,12 @@ export default function EditClient({ slug }: { slug: string }) {
                       </p>
                     )}
 
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className={"grid grid-cols-1 gap-3 sm:grid-cols-2" + (r.cancelled ? " opacity-60" : "")}>
                       <div>
                         <label className={fieldLabel}>Jinete {req}</label>
                         <Combobox
                           placeholder="Escriba para buscar…"
-                          disabled={locked}
+                          disabled={frozen}
                           query={r.riderQuery}
                           items={riderItems}
                           onQueryChange={(t) => updateRow(i, { riderQuery: t, riderId: null, riderNew: false })}
@@ -403,7 +456,7 @@ export default function EditClient({ slug }: { slug: string }) {
                         <label className={fieldLabel}>Caballo {req}</label>
                         <Combobox
                           placeholder="Escriba para buscar…"
-                          disabled={locked}
+                          disabled={frozen}
                           query={r.horseQuery}
                           items={horseItems}
                           onQueryChange={(t) => updateRow(i, { horseQuery: t, horseId: null, horseNew: false })}
@@ -418,7 +471,7 @@ export default function EditClient({ slug }: { slug: string }) {
 
                       <div>
                         <label className={fieldLabel}>Altura {req}</label>
-                        <select className={fieldInput} value={r.height} disabled={locked} onChange={(ev) => updateRow(i, { height: ev.target.value })}>
+                        <select className={fieldInput} value={r.height} disabled={frozen} onChange={(ev) => updateRow(i, { height: ev.target.value })}>
                           <option value="" disabled>
                             Seleccione…
                           </option>
@@ -435,7 +488,7 @@ export default function EditClient({ slug }: { slug: string }) {
                         <select
                           className={fieldInput}
                           value={r.section}
-                          disabled={!r.height || locked}
+                          disabled={!r.height || frozen}
                           onChange={(ev) => updateRow(i, { section: ev.target.value })}
                         >
                           <option value="" disabled>
@@ -450,13 +503,13 @@ export default function EditClient({ slug }: { slug: string }) {
                       </div>
                     </div>
 
-                    <div className="mt-3 flex flex-wrap items-center gap-3">
+                    <div className={"mt-3 flex flex-wrap items-center gap-3" + (r.cancelled ? " opacity-60" : "")}>
                       <span className="text-sm font-semibold text-slate-700">Días {req}</span>
                       {config.days.map((d) => {
                         const on = r.days.includes(d);
                         const dayLocked = committedDays.includes(d); // committed day: can't add or remove
                         const notOffered = !!r.section && !daysOfferingSection(config, r.height, r.section).includes(d);
-                        const disabled = dayLocked || notOffered;
+                        const disabled = r.cancelled || dayLocked || notOffered;
                         return (
                           <label
                             key={d}
@@ -475,22 +528,22 @@ export default function EditClient({ slug }: { slug: string }) {
                     </div>
 
                     {(config.fields.circuit || config.fields.discount || config.fields.nomination) && (
-                      <div className="mt-3 flex flex-wrap gap-5">
+                      <div className={"mt-3 flex flex-wrap gap-5" + (r.cancelled ? " opacity-60" : "")}>
                         {config.fields.circuit && (
                           <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-semibold text-slate-700">
-                            <input type="checkbox" className="accent-emerald-600" checked={r.circuit} onChange={(ev) => updateRow(i, { circuit: ev.target.checked })} />
+                            <input type="checkbox" className="accent-emerald-600" checked={r.circuit} disabled={r.cancelled} onChange={(ev) => updateRow(i, { circuit: ev.target.checked })} />
                             Inscrito en el circuito
                           </label>
                         )}
                         {config.fields.nomination && (
                           <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-semibold text-slate-700">
-                            <input type="checkbox" className="accent-emerald-600" checked={r.nomination} onChange={(ev) => updateRow(i, { nomination: ev.target.checked })} />
+                            <input type="checkbox" className="accent-emerald-600" checked={r.nomination} disabled={r.cancelled} onChange={(ev) => updateRow(i, { nomination: ev.target.checked })} />
                             Nominación
                           </label>
                         )}
                         {config.fields.discount && (
                           <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-semibold text-slate-700">
-                            <input type="checkbox" className="accent-emerald-600" checked={r.discount} onChange={(ev) => updateRow(i, { discount: ev.target.checked })} />
+                            <input type="checkbox" className="accent-emerald-600" checked={r.discount} disabled={r.cancelled} onChange={(ev) => updateRow(i, { discount: ev.target.checked })} />
                             Aplica descuento
                           </label>
                         )}

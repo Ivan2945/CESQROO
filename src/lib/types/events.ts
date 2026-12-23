@@ -93,6 +93,7 @@ export type ExistingEntry = {
   discount: boolean;
   nomination: boolean;
   status?: string | null;
+  canRestore?: boolean;
 };
 
 export type LookupPayload = { clubId: string; email: string };

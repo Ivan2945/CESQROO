@@ -134,6 +134,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   }
 
   const isActive = (r: { status: string | null }) => (r.status ?? "active") !== "cancelled";
+  const cancelledRow = [...curById.values()].find((r) => !isActive(r));
+  if (cancelledRow) {
+    return bad(
+      `La participación de ${cancelledRow.rider_name} / ${cancelledRow.horse_name} está cancelada y no se puede editar ni eliminar. ` +
+        `Recargue la página. No se guardó ningún cambio.`,
+      409
+    );
+  }
   const { data: eventEntries, error: eventEntriesErr } = await supabaseAdmin
     .from("event_entries")
     .select("id, rider_id, horse_id, rider_name, horse_name, height, section, days, status")
@@ -156,7 +164,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   const removedIds = new Set(Array.isArray(body.deletedEntryIds) ? body.deletedEntryIds : []);
   for (const e of Array.isArray(body.updatedEntries) ? body.updatedEntries : []) {
     const cur = curById.get(e.id);
-    if (!cur || !isActive(cur) || removedIds.has(e.id)) continue;
+    if (!cur || removedIds.has(e.id)) continue;
     const err = await propose(e, cur);
     if (err) return bad(err);
   }

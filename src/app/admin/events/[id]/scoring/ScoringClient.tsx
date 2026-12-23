@@ -390,7 +390,7 @@ function ClassScoring({ slug, boot, height, day, onBack, onSetupSaved }: {
 
   function startClass() {
     if (!dayCommitted) {
-      alert(`No se puede iniciar la calificación: primero cierre las inscripciones y comprometa las listas de ${day} en “Cerrar y comprometer listas”.`);
+      alert(`No se puede iniciar la calificación: primero cierre las inscripciones y comprometa las listas de ${day} en “Listas”.`);
       return;
     }
     setClassStatus("in_progress");

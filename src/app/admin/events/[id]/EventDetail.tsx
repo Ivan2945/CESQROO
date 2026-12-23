@@ -136,17 +136,15 @@ export async function EventDetail({ id, view }: { id: string; view: "club" | "sh
               Configurar
             </Link>
             <Link href={`/admin/events/${event.id}/commit`} className="text-sm font-semibold text-emerald-700">
-              Cerrar / Comprometer
+              Listas
             </Link>
             <Link href={`/admin/events/${event.id}/export`} className="text-sm font-semibold text-emerald-600">
-              Exportar Listas/Resultados
+              Exportar
             </Link>
             <Link href={`/admin/events/${event.id}/import`} className="text-sm font-semibold text-blue-600">
               Importar
             </Link>
-            <Link href={`${eventPath(event.slug)}/extemporaneo`} className="text-sm font-semibold text-amber-600">
-              Inscripciones/Cancelaciones (Día en Curso)
-            </Link>
+            <AddEntryButton eventId={event.id} slug={event.slug} config={config} />
             <a href={`/api/events/${event.slug}/billing-pdf`} className="text-sm font-semibold text-emerald-600">
               Estados de cuenta (PDF)
             </a>
@@ -165,13 +163,12 @@ export async function EventDetail({ id, view }: { id: string; view: "club" | "sh
             <MergeDuplicatesButton eventId={event.id} />
             <CleanGhostsButton eventId={event.id} />
             <SplitMultiDayButton eventId={event.id} />
-            <AddEntryButton eventId={event.id} slug={event.slug} config={config} />
           </>
         )}
         {showAdmin && (
           <>
             <Link href={`/admin/events/${event.id}/export`} className="text-sm font-semibold text-emerald-600 dark:text-emerald-400">
-              Exportar Listas/Resultados
+              Exportar
             </Link>
             <Link href={`/admin/events/${event.id}/import`} className="text-sm font-semibold text-blue-600 dark:text-blue-400">
               Importar

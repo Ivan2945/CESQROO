@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import  AppHeader  from "@/app/_components/AppHeader";
+import { currentInstallApp } from "@/lib/apps/install";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -17,10 +18,15 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-export const metadata: Metadata = {
-  title: "CESQROO Portal",
-  description: "Club Management System",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const app = await currentInstallApp();
+  return {
+    title: app.name,
+    description: app.description,
+    appleWebApp: { capable: true, title: app.shortName, statusBarStyle: "default" },
+    icons: { apple: { url: `/icons/${app.icon}-180.png`, sizes: "180x180" } },
+  };
+}
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

@@ -1,20 +1,23 @@
 import type { MetadataRoute } from "next";
+import { currentInstallApp } from "@/lib/apps/install";
 
-// Web app manifest — makes the portal installable (add to home screen) so the
-// scoring screen can run full-screen and offline at the showground.
-export default function manifest(): MetadataRoute.Manifest {
+export const dynamic = "force-dynamic";
+
+export default async function manifest(): Promise<MetadataRoute.Manifest> {
+  const app = await currentInstallApp();
   return {
-    name: "CESQROO Calificación",
-    short_name: "CESQROO",
-    description: "Calificación de concursos de salto — funciona sin conexión.",
-    start_url: "/admin/events",
+    name: app.name,
+    short_name: app.shortName,
+    description: app.description,
+    start_url: app.startUrl,
+    scope: "/",
     display: "standalone",
     background_color: "#f8fafc",
-    theme_color: "#2563eb",
+    theme_color: app.themeColor,
     icons: [
-      { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
-      { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
-      { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+      { src: `/icons/${app.icon}-192.png`, sizes: "192x192", type: "image/png" },
+      { src: `/icons/${app.icon}-512.png`, sizes: "512x512", type: "image/png" },
+      { src: `/icons/${app.icon}-maskable-512.png`, sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
   };
 }

@@ -1,3 +1,4 @@
+import { circuitHost } from "@/lib/apps/hosts";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth/requireAdmin";
 import { supabaseAdmin } from "@/lib/supabase/admin";
@@ -46,7 +47,7 @@ export default async function CircuitosPage() {
                 )}
               </div>
               <div className="text-xs text-slate-500 dark:text-slate-400">
-                {regionName.get(s.region_id as string) ?? "—"} · {s.subdomain}.lacompe.digital · /{s.slug}/
+                {regionName.get(s.region_id as string) ?? "—"} · {circuitHost(s.subdomain as string)} · /{s.slug}/
               </div>
             </div>
             <span className="text-sm text-slate-500 dark:text-slate-400">{eventCount.get(s.id as string) ?? 0} evento(s)</span>

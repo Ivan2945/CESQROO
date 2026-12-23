@@ -1,4 +1,5 @@
 import { eventPath } from "@/lib/events/slug";
+import { circuitSubdomain } from "@/lib/apps/hosts";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { supabaseAdmin } from "@/lib/supabase/admin";
@@ -113,16 +114,12 @@ function PastCard({ ev }: { ev: EventCard }) {
 
 export default async function InscripcionesLanding({ searchParams }: { searchParams?: Promise<{ vista?: string }> }) {
   const showPast = ((await searchParams) ?? {}).vista === "pasados";
-  // Scope the listing to the circuit (series) this subdomain maps to:
-  // cesqroo.lacompe.digital -> CESQROO events only, coparefugio.* -> Copa Refugio.
   const h = await headers();
-  const host = (h.get("x-forwarded-host") || h.get("host") || "").toLowerCase();
-  const publicDomain = (process.env.PUBLIC_BASE_DOMAIN || "lacompe.digital").toLowerCase();
-  const sub = host.endsWith("." + publicDomain) ? host.slice(0, -(publicDomain.length + 1)) : "";
+  const sub = circuitSubdomain(h.get("x-forwarded-host") || h.get("host"));
 
   let seriesId: string | null = null;
   let seriesName: string | null = null;
-  if (sub && sub !== "app") {
+  if (sub) {
     const { data: s } = await supabaseAdmin.from("series").select("id, name").eq("subdomain", sub).maybeSingle();
     if (s) {
       seriesId = s.id as string;

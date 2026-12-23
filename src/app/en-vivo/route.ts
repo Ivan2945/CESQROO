@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { eventPath } from "@/lib/events/slug";
+import { circuitSubdomain } from "@/lib/apps/hosts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,10 +17,8 @@ const endOf = (e: Ev) => e.sunday_date || e.saturday_date || null;
 // subdomain the request came in on, defaulting to CESQROO.
 export async function GET(req: Request) {
   const url = new URL(req.url);
-  const host = (req.headers.get("x-forwarded-host") || req.headers.get("host") || "").toLowerCase().split(":")[0];
-  const publicDomain = (process.env.PUBLIC_BASE_DOMAIN || "lacompe.digital").toLowerCase();
-  const hostSub = host.endsWith("." + publicDomain) ? host.slice(0, -(publicDomain.length + 1)) : "";
-  const sub = (url.searchParams.get("circuito") || (hostSub && hostSub !== "app" ? hostSub : "") || "cesqroo").toLowerCase();
+  const hostSub = circuitSubdomain(req.headers.get("x-forwarded-host") || req.headers.get("host"));
+  const sub = (url.searchParams.get("circuito") || hostSub || "cesqroo").toLowerCase();
 
   const { data: series } = await supabaseAdmin.from("series").select("id").eq("subdomain", sub).maybeSingle();
 

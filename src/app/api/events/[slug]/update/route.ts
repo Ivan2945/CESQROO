@@ -4,6 +4,7 @@ import { buildClassStatusMap, lockedDays, type DayStateMap } from "@/lib/events/
 import type { UpdatePayload, EntryInput } from "@/lib/types/events";
 import { after } from "next/server";
 import { linkCatalogSafe } from "@/lib/catalog/link";
+import { splitEntryByDay, uniqueDays } from "@/lib/events/splitDays";
 
 export const dynamic = "force-dynamic";
 
@@ -204,7 +205,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
         horse_name: horse.name,
         height: e.height,
         section: e.section,
-        days: e.days,
+        days: uniqueDays(e.days),
         circuit: config.fields.circuit ? !!e.circuit : false,
         discount: config.fields.discount ? !!e.discount : false,
         nomination: config.fields.nomination ? !!e.nomination : false,
@@ -212,6 +213,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       .eq("id", e.id)
       .in("submission_id", allowedSubIds);
     if (error) return bad("Error al actualizar: " + error.message);
+    if (cur) {
+      const split = await splitEntryByDay(e.id, cur.days ?? []);
+      if (!split.ok) return bad(split.message);
+    }
   }
 
   // ---- Adds (attached to the most recent matching submission) ----
@@ -234,7 +239,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       if ("error" in rider) return bad(`Nueva participación ${i + 1}: ${rider.error}`);
       const horse = await resolveHorse(e);
       if ("error" in horse) return bad(`Nueva participación ${i + 1}: ${horse.error}`);
-      rows.push({
+      rows.push(...uniqueDays(e.days).map((d) => ({
         submission_id: targetSubmissionId,
         event_id: event.id,
         club_id: clubId,
@@ -244,11 +249,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
         horse_name: horse.name,
         height: e.height,
         section: e.section,
-        days: e.days,
+        days: [d],
         circuit: config.fields.circuit ? !!e.circuit : false,
         discount: config.fields.discount ? !!e.discount : false,
         nomination: config.fields.nomination ? !!e.nomination : false,
-      });
+      })));
     }
     const { error } = await supabaseAdmin.from("event_entries").insert(rows);
     if (error) return bad("Error al agregar: " + error.message);

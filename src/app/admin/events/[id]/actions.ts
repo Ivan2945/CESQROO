@@ -9,6 +9,7 @@ import type { ActionResult } from "@/lib/types/actions";
 import { canManageEvent } from "@/lib/auth/eventAccess";
 import { after } from "next/server";
 import { linkCatalogSafe } from "@/lib/catalog/link";
+import { splitEntryByDay, uniqueDays } from "@/lib/events/splitDays";
 
 async function isAdminUser() {
   const supabase = await supabaseServer();
@@ -219,66 +220,16 @@ export async function cleanupGhostsAction(eventId: string): Promise<ActionResult
 export async function splitMultiDayEntriesAction(eventId: string): Promise<ActionResult<void>> {
   if (!(await isAdminUser())) return { ok: false, message: "Solo un administrador puede dividir inscripciones." };
 
-  const { data: ents } = await supabaseAdmin
-    .from("event_entries")
-    .select("id, submission_id, club_id, rider_id, horse_id, rider_name, horse_name, height, section, days, circuit, discount, nomination, status, is_extemp")
-    .eq("event_id", eventId);
+  const { data: ents, error: entsErr } = await supabaseAdmin.from("event_entries").select("id, days").eq("event_id", eventId);
+  if (entsErr) return { ok: false, message: entsErr.message };
   const multi = (ents ?? []).filter((e) => Array.isArray(e.days) && e.days.length > 1);
   if (!multi.length) return { ok: true, data: undefined, message: "No hay inscripciones multi-día para dividir." };
 
   let createdRows = 0;
   for (const e of multi) {
-    const days = e.days as string[];
-    const [first, ...rest] = days;
-    const { error: upErr } = await supabaseAdmin.from("event_entries").update({ days: [first] }).eq("id", e.id);
-    if (upErr) return { ok: false, message: upErr.message };
-    for (const d of rest) {
-      const { data: clone, error: insErr } = await supabaseAdmin
-        .from("event_entries")
-        .insert({
-          submission_id: e.submission_id,
-          event_id: eventId,
-          club_id: e.club_id,
-          rider_id: e.rider_id,
-          horse_id: e.horse_id,
-          rider_name: e.rider_name,
-          horse_name: e.horse_name,
-          height: e.height,
-          section: e.section,
-          days: [d],
-          circuit: e.circuit,
-          discount: e.discount,
-          nomination: e.nomination ?? false,
-          status: e.status ?? "active",
-          is_extemp: e.is_extemp ?? false,
-        })
-        .select("id")
-        .single();
-      if (insErr || !clone) return { ok: false, message: "No se pudo dividir: " + (insErr?.message ?? "") };
-      createdRows += 1;
-
-      // Move that day's results onto the new row.
-      await supabaseAdmin
-        .from("event_results")
-        .update({ entry_id: clone.id })
-        .eq("event_id", eventId)
-        .eq("entry_id", e.id)
-        .eq("day", d);
-
-      // Repoint the committed start order for that class/day.
-      const { data: setup } = await supabaseAdmin
-        .from("event_class_setup")
-        .select("id, start_order")
-        .eq("event_id", eventId)
-        .eq("height", e.height)
-        .eq("day", d)
-        .maybeSingle();
-      const so = (setup?.start_order as { entry_id: string; no: number | string }[] | null) ?? null;
-      if (so && so.some((o) => o.entry_id === e.id)) {
-        const next = so.map((o) => (o.entry_id === e.id ? { ...o, entry_id: clone.id } : o));
-        await supabaseAdmin.from("event_class_setup").update({ start_order: next }).eq("id", setup!.id);
-      }
-    }
+    const res = await splitEntryByDay(e.id);
+    if (!res.ok) return { ok: false, message: res.message };
+    createdRows += res.created;
   }
 
   revalidatePath(`/admin/events/${eventId}`);
@@ -363,16 +314,18 @@ export async function addEntryAction(input: AddEntryInput): Promise<ActionResult
     submissionId = ns.id;
   }
 
-  const { data: entry, error: entErr } = await supabaseAdmin
+  const days = uniqueDays(input.days);
+  const { data: created, error: entErr } = await supabaseAdmin
     .from("event_entries")
-    .insert({ event_id: event.id, submission_id: submissionId, club_id: club.id, rider_id: riderId, horse_id: horseId, rider_name: rider, horse_name: horse, height: input.height, section: input.section, days: input.days, is_extemp: input.isExtemp, nomination: !!input.nomination, status: "active" })
-    .select("id").single();
-  if (entErr || !entry) return { ok: false, message: "No se pudo agregar: " + (entErr?.message ?? "") };
+    .insert(days.map((d) => ({ event_id: event.id, submission_id: submissionId, club_id: club.id, rider_id: riderId, horse_id: horseId, rider_name: rider, horse_name: horse, height: input.height, section: input.section, days: [d], is_extemp: input.isExtemp, nomination: !!input.nomination, status: "active" })))
+    .select("id, days");
+  if (entErr || !created?.length) return { ok: false, message: "No se pudo agregar: " + (entErr?.message ?? "") };
 
   // Position in any already-drawn class: Training/FC go to the END; every other
   // section goes to the FRONT, numbered 1A, 1B, 1C…
   type StartItem = { entry_id: string; no: number | string };
-  for (const d of input.days) {
+  for (const entry of created) {
+    const d = (entry.days as string[])[0];
     const { data: setupRow } = await supabaseAdmin.from("event_class_setup").select("id, start_order, status").eq("event_id", event.id).eq("height", input.height).eq("day", d).maybeSingle();
     const existing = (setupRow?.start_order as StartItem[] | null) ?? [];
     if (!setupRow || existing.length === 0) continue;
@@ -464,7 +417,7 @@ export async function updateEntryAction(input: EditEntryInput): Promise<ActionRe
 
   const { data: entry } = await supabaseAdmin
     .from("event_entries")
-    .select("id, rider_id, horse_id, club_id")
+    .select("id, rider_id, horse_id, club_id, days")
     .eq("id", input.entryId)
     .single();
   if (!entry) return { ok: false, message: "Participación no encontrada." };
@@ -517,7 +470,7 @@ export async function updateEntryAction(input: EditEntryInput): Promise<ActionRe
       horse_name: horse,
       height: input.height,
       section: input.section,
-      days: input.days,
+      days: uniqueDays(input.days),
       circuit: input.circuit,
       discount: input.discount,
       nomination: input.nomination,
@@ -527,6 +480,8 @@ export async function updateEntryAction(input: EditEntryInput): Promise<ActionRe
     })
     .eq("id", input.entryId);
   if (error) return { ok: false, message: error.message };
+  const split = await splitEntryByDay(input.entryId, Array.isArray(entry.days) ? entry.days : []);
+  if (!split.ok) return { ok: false, message: split.message };
 
   // Propagate typed name corrections to the canonical record — but ONLY when not
   // re-pointing (a re-point should never rename the previously-linked rider/horse).

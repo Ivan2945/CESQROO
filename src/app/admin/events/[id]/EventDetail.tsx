@@ -162,7 +162,7 @@ export async function EventDetail({ id, view }: { id: string; view: "club" | "sh
             </a>
             <MergeDuplicatesButton eventId={event.id} />
             <CleanGhostsButton eventId={event.id} />
-            <SplitMultiDayButton eventId={event.id} />
+            {entries.some((e) => (e.days?.length ?? 0) > 1) && <SplitMultiDayButton eventId={event.id} />}
           </>
         )}
         {showAdmin && (

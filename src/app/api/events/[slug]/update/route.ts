@@ -5,6 +5,7 @@ import type { UpdatePayload, EntryInput } from "@/lib/types/events";
 import { after } from "next/server";
 import { linkCatalogSafe } from "@/lib/catalog/link";
 import { splitEntryByDay, uniqueDays } from "@/lib/events/splitDays";
+import { newDuplicates, type DupEntry } from "@/lib/events/duplicates";
 
 export const dynamic = "force-dynamic";
 
@@ -56,7 +57,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
 
   // ---- Snapshot the entries this request touches (to evaluate locks against
   // their CURRENT class/days, before any edit). ----
-  type CurRow = { id: string; height: string; section: string; days: string[] | null; rider_id: string | null; horse_id: string | null };
+  type CurRow = DupEntry & { id: string; status: string | null };
   const touchedIds = [
     ...(Array.isArray(body.deletedEntryIds) ? body.deletedEntryIds : []),
     ...(Array.isArray(body.updatedEntries) ? body.updatedEntries.map((e) => e.id) : []),
@@ -65,7 +66,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   if (touchedIds.length) {
     const { data: curRows } = await supabaseAdmin
       .from("event_entries")
-      .select("id, height, section, days, rider_id, horse_id")
+      .select("id, height, section, days, rider_id, horse_id, rider_name, horse_name, status")
       .in("id", touchedIds)
       .in("submission_id", allowedSubIds);
     for (const r of (curRows ?? []) as CurRow[]) curById.set(r.id, r);
@@ -130,6 +131,43 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     if (error || !data) return { error: "No se pudo crear el caballo." };
     horseMap.set(data.id, name);
     return { id: data.id, name };
+  }
+
+  const isActive = (r: { status: string | null }) => (r.status ?? "active") !== "cancelled";
+  const { data: eventEntries, error: eventEntriesErr } = await supabaseAdmin
+    .from("event_entries")
+    .select("id, rider_id, horse_id, rider_name, horse_name, height, section, days, status")
+    .eq("event_id", event.id);
+  if (eventEntriesErr) return bad("No se pudieron revisar duplicados: " + eventEntriesErr.message, 500);
+  const untouched = ((eventEntries ?? []) as CurRow[]).filter((r) => isActive(r) && !curById.has(r.id));
+
+  const proposed: { next: DupEntry; previous: DupEntry | null }[] = [];
+  const propose = async (e: EntryInput, previous: DupEntry | null): Promise<string | null> => {
+    const rider = e.riderId ? await resolveRider(e) : { id: null, name: `${e.newRiderFirst ?? ""} ${e.newRiderLast ?? ""}`.trim() };
+    if ("error" in rider) return rider.error;
+    const horse = e.horseId ? await resolveHorse(e) : { id: null, name: (e.newHorseName ?? "").trim() };
+    if ("error" in horse) return horse.error;
+    proposed.push({
+      next: { rider_id: rider.id, rider_name: rider.name, horse_id: horse.id, horse_name: horse.name, height: e.height, section: e.section, days: e.days },
+      previous,
+    });
+    return null;
+  };
+  const removedIds = new Set(Array.isArray(body.deletedEntryIds) ? body.deletedEntryIds : []);
+  for (const e of Array.isArray(body.updatedEntries) ? body.updatedEntries : []) {
+    const cur = curById.get(e.id);
+    if (!cur || !isActive(cur) || removedIds.has(e.id)) continue;
+    const err = await propose(e, cur);
+    if (err) return bad(err);
+  }
+  for (const e of Array.isArray(body.addedEntries) ? body.addedEntries : []) {
+    const err = await propose(e, null);
+    if (err) return bad(err);
+  }
+  const duplicates = newDuplicates(untouched, proposed);
+  if (duplicates.length > 0) {
+    const list = duplicates.map(({ entry, day }) => `${entry.rider_name} / ${entry.horse_name} — ${entry.height} ${entry.section} (${day})`);
+    return bad(`No se permiten duplicados. Ya está inscrito: ${list.join("; ")}. No se guardó ningún cambio.`, 409);
   }
 
   // ---- Deletes (only entries owned by this club+email) ----

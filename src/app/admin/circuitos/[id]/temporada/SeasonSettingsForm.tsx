@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import type { SeasonSettings } from "@/lib/season/calendar";
+import { FIRST_PUBLIC_YEAR, type SeasonSettings } from "@/lib/season/calendar";
 import { requiredShows } from "@/lib/season/eligibility";
 import { saveSeasonSettingsAction } from "./actions";
 
@@ -79,6 +79,15 @@ export default function SeasonSettingsForm({
             ))}
           </select>
         </label>
+        {year >= FIRST_PUBLIC_YEAR && (
+          <label className="flex items-start gap-2 text-sm font-medium text-slate-700 dark:text-slate-300 sm:col-span-2">
+            <input type="checkbox" className="mt-0.5 accent-blue-600" checked={form.published} onChange={(e) => patch({ published: e.target.checked })} />
+            <span>
+              Publicar la clasificación en la página web
+              <span className={`block ${hint}`}>Se actualiza cuando todas las pruebas de un concurso están finalizadas. Sin marcar, la página dice “Próximamente”.</span>
+            </span>
+          </label>
+        )}
       </div>
       {regular > 0 && (
         <p className="mt-4 text-sm text-slate-700 dark:text-slate-300">

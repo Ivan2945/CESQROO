@@ -1,9 +1,11 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { isAdminApi } from "@/lib/auth/isAdminApi";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { ActionResult } from "@/lib/types/actions";
+import { PUBLIC_SEASON_TAG } from "@/lib/season/public";
+import { FIRST_PUBLIC_YEAR } from "@/lib/season/calendar";
 import type { SeasonCalendar, SeasonSettings } from "@/lib/season/calendar";
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
@@ -35,10 +37,12 @@ export async function saveSeasonSettingsAction(seriesId: string, year: number, i
       shows: input.shows,
       final_event_id: input.final_event_id || null,
       min_pct: input.min_pct,
+      published: year >= FIRST_PUBLIC_YEAR && input.published === true,
     },
   };
   const { error } = await supabaseAdmin.from("series").update({ season_calendar: calendar }).eq("id", seriesId);
   if (error) return { ok: false, message: error.message };
+  updateTag(PUBLIC_SEASON_TAG);
   revalidatePath(`/admin/circuitos/${seriesId}/temporada`);
   return { ok: true, data: undefined, message: "Temporada guardada." };
 }

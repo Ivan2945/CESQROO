@@ -21,6 +21,7 @@ export type Season = {
 type EventRow = {
   id: string;
   name: string;
+  slug: string;
   saturday_date: string | null;
   sunday_date: string | null;
   created_at: string;
@@ -43,7 +44,7 @@ export async function loadSeason(seriesId: string, wantedYear?: number): Promise
   const [{ data: series }, calendar, { data: rows }] = await Promise.all([
     supabaseAdmin.from("series").select("id, name, default_config").eq("id", seriesId).maybeSingle(),
     seasonCalendarOf(seriesId),
-    supabaseAdmin.from("events").select("id, name, saturday_date, sunday_date, created_at, config").eq("series_id", seriesId),
+    supabaseAdmin.from("events").select("id, name, slug, saturday_date, sunday_date, created_at, config").eq("series_id", seriesId),
   ]);
   if (!series) return null;
 

@@ -24,6 +24,7 @@ import {
   type PointsEligibility,
 } from "@/lib/scoring/standings";
 import { registeredEntryIds } from "@/lib/memberships/eligibility";
+import { fetchAllRows } from "@/lib/supabase/fetchAll";
 import type { Status } from "@/lib/scoring/types";
 
 const num = (v: number | null | undefined) => (v == null ? null : Number(v));
@@ -133,23 +134,42 @@ async function resolveSeries(seriesId: string | null | undefined): Promise<{ nam
 async function loadClasses(eventIds: string[]): Promise<ClassForStandings[]> {
   if (!eventIds.length) return [];
 
-  const [{ data: ent }, { data: setups }, { data: results }] = await Promise.all([
-    supabaseAdmin
-      .from("event_entries")
-      .select("id, event_id, rider_id, horse_id, rider_name, horse_name, height, section, days, status, club_id")
-      .in("event_id", eventIds),
-    supabaseAdmin.from("event_class_setup").select("event_id, height, day, format, params, start_order").in("event_id", eventIds),
-    supabaseAdmin
-      .from("event_results")
-      .select("entry_id, event_id, height, day, r1_faults, r1_time, r1_status, r2_faults, r2_time, r2_status")
-      .in("event_id", eventIds),
+  const [ent, setups, results] = await Promise.all([
+    fetchAllRows((from, to) =>
+      supabaseAdmin
+        .from("event_entries")
+        .select("id, event_id, rider_id, horse_id, rider_name, horse_name, height, section, days, status, club_id")
+        .in("event_id", eventIds)
+        .order("id")
+        .range(from, to)
+    ),
+    fetchAllRows((from, to) =>
+      supabaseAdmin
+        .from("event_class_setup")
+        .select("event_id, height, day, format, params, start_order")
+        .in("event_id", eventIds)
+        .order("event_id")
+        .order("height")
+        .order("day")
+        .range(from, to)
+    ),
+    fetchAllRows((from, to) =>
+      supabaseAdmin
+        .from("event_results")
+        .select("entry_id, event_id, height, day, r1_faults, r1_time, r1_status, r2_faults, r2_time, r2_status")
+        .in("event_id", eventIds)
+        .order("entry_id")
+        .order("height")
+        .order("day")
+        .range(from, to)
+    ),
   ]);
 
   const { data: evRows } = await supabaseAdmin.from("events").select("id, config, series_id, saturday_date, sunday_date").in("id", eventIds);
   const evConfig = new Map((evRows ?? []).map((e) => [e.id, normalizeConfig(e.config)]));
   const evDate = new Map((evRows ?? []).map((e) => [e.id, (e.saturday_date || e.sunday_date || "") as string]));
 
-  const entries = (ent ?? []).filter((e) => (e.status ?? "active") !== "cancelled");
+  const entries = ent.filter((e) => (e.status ?? "active") !== "cancelled");
   const regRider = new Set<string>();
   const regPair = new Set<string>();
   for (const ev of evRows ?? []) {
@@ -164,8 +184,8 @@ async function loadClasses(eventIds: string[]): Promise<ClassForStandings[]> {
     : { data: [] as { id: string; name: string }[] };
   const clubName = new Map((clubRows ?? []).map((c) => [c.id, c.name]));
 
-  const setupOf = (eid: string, h: string, d: string) => (setups ?? []).find((s) => s.event_id === eid && s.height === h && s.day === d);
-  const resByKey = new Map((results ?? []).map((r) => [`${r.entry_id}|${r.height}|${r.day}`, r as ResultRow]));
+  const setupOf = (eid: string, h: string, d: string) => setups.find((s) => s.event_id === eid && s.height === h && s.day === d);
+  const resByKey = new Map(results.map((r) => [`${r.entry_id}|${r.height}|${r.day}`, r as ResultRow]));
 
   const classes: ClassForStandings[] = [];
   for (const eid of eventIds) {
@@ -258,19 +278,22 @@ export async function getEventStandings(eventId: string, scope: Scope = "mini_se
 
 // SEASON: every event in a series, under the season rule — excluding events that
 // opted out of that scope (event.config.standings[scope].enabled === false).
-export async function getSeriesStandings(seriesId: string, scope: Scope = "season"): Promise<EventStandings> {
+export async function getSeriesStandings(seriesId: string, eventIds: string[], scope: Scope = "season"): Promise<EventStandings> {
   const { name: seriesName, cfg } = await resolveSeries(seriesId);
   const rule = resolveRule(cfg, scope);
   const binomioRiders = await getBinomioRiders(seriesId);
   rule.binomio_from = binomioRiders;
   const enabled = normalizeScopeRule(cfg, scope).enabled;
-  const { data: evs } = await supabaseAdmin.from("events").select("id, config").eq("series_id", seriesId);
-  const included = (evs ?? []).filter(
+  const { data: evs } = eventIds.length
+    ? await supabaseAdmin.from("events").select("id, config").eq("series_id", seriesId).in("id", eventIds)
+    : { data: [] as { id: string; config: unknown }[] };
+  const position = new Map(eventIds.map((id, i) => [id, i]));
+  const ordered = [...(evs ?? [])].sort((a, b) => (position.get(a.id) ?? 0) - (position.get(b.id) ?? 0));
+  const included = ordered.filter(
     (e) => (((e.config ?? {}) as { standings?: EventStandingsCfg }).standings?.[scope]?.enabled ?? true) !== false
   );
-  // Same section-points-by-height rule for the season (events in a series share
-  // the same classes/sections); resolve from the first included event's config.
-  if (included.length) rule.points_sections_by_height = resolvePointsSectionsByHeight(normalizeConfig(included[0].config));
+  if (included.length)
+    rule.points_sections_by_height = Object.assign({}, ...included.map((e) => resolvePointsSectionsByHeight(normalizeConfig(e.config))));
   const includeIds = included.map((e) => e.id);
   const allowedByEvent = new Map(
     included.map((e) => {

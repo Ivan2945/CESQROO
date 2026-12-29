@@ -1,7 +1,8 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { requireClubAdmin } from "@/lib/auth/requireClubAdmin";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { getEventStandings, getSeriesStandings, type Scope, type EventStandings } from "@/lib/events/standingsData";
+import { getEventStandings, type Scope, type EventStandings } from "@/lib/events/standingsData";
 import { normalizeConfig } from "@/lib/events/config";
 import SwitchBinomioButton from "./SwitchBinomioButton";
 
@@ -45,8 +46,11 @@ export default async function StandingsPage({
     );
   }
 
-  const data =
-    scope === "season" && seriesId ? await getSeriesStandings(seriesId) : await getEventStandings(id, "mini_series");
+  if (scope === "season" && seriesId) {
+    const date = String(event.saturday_date || event.sunday_date || event.created_at || "");
+    redirect(`/admin/circuitos/${seriesId}/temporada?year=${date.slice(0, 4)}&vista=ranking&hasta=${id}`);
+  }
+  const data = await getEventStandings(id, "mini_series");
 
   // Mini-serie shows a column of points per day plus a Total. Season spans many
   // events, so it keeps the single Puntos column.

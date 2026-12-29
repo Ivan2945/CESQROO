@@ -34,6 +34,12 @@ export default async function CircuitoPage({ params }: { params: Promise<{ id: s
         </Link>
         <h2 className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">{s.name}</h2>
         <p className="text-sm text-slate-500 dark:text-slate-400">{events ?? 0} evento(s) en este circuito.</p>
+        <Link
+          href={`/admin/circuitos/${s.id}/temporada`}
+          className="mt-3 inline-block rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+        >
+          Temporada: resumen, ranking y configuración
+        </Link>
       </div>
 
       <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900">

@@ -70,6 +70,7 @@ export type StandingRow = {
   club?: string;
   points: number;
   place: number; // ties share a place (standard competition ranking)
+  attended: string[];
   breakdown: { eventId: string; height: string; day: string; order: number; points: number; counted: boolean; rank: number | null }[];
 };
 
@@ -198,12 +199,22 @@ export function computeStandings(classes: ClassForStandings[], rule: StandingsRu
 
   // 1) Per (class × scored-section × entry) participation records.
   const parts: Participation[] = [];
+  const rides = new Map<string, Set<string>>();
+  const noteRide = (height: string, section: string, key: string, eventId: string) => {
+    const k = `${height}|${section}|${key}`;
+    (rides.get(k) ?? rides.set(k, new Set()).get(k)!).add(eventId);
+  };
   const labelsByHeight = new Map<string, string[]>();
   for (const cls of classes) {
     for (const { label: section, sections: poolSections } of poolsFor(cls)) {
       const byRider = (e: StandingEntryInput) => scoresByRider(cls, e);
       const inSection = cls.entries.filter((e) => poolSections.includes(e.section));
       if (inSection.length === 0) continue;
+      for (const e of inSection) {
+        if (["NP", "FC", "T"].includes(e.r1?.status ?? "OK")) continue;
+        noteRide(cls.height, section, e.binomioKey, cls.eventId);
+        noteRide(cls.height, section, e.riderKey, cls.eventId);
+      }
 
       const eligible = (e: StandingEntryInput) =>
         rule.eligibility === "all" || (byRider(e) ? e.registeredRider : e.registeredPair);
@@ -281,7 +292,7 @@ export function computeStandings(classes: ClassForStandings[], rule: StandingsRu
     const rows = groups.get(gk) ?? groups.set(gk, new Map()).get(gk)!;
     const row =
       rows.get(p.key) ??
-      rows.set(p.key, { key: p.key, riderKey: p.riderKey, rider: p.rider, horse: p.entity === "rider" ? undefined : p.horse, club: p.club, points: 0, place: 0, breakdown: [] }).get(p.key)!;
+      rows.set(p.key, { key: p.key, riderKey: p.riderKey, rider: p.rider, horse: p.entity === "rider" ? undefined : p.horse, club: p.club, points: 0, place: 0, attended: [...(rides.get(`${gk}|${p.key}`) ?? [])], breakdown: [] }).get(p.key)!;
     const isCounted = counted.has(i);
     row.breakdown.push({ eventId: p.eventId, height: p.height, day: p.day, order: p.order, points: p.points, counted: isCounted, rank: p.rank });
     if (isCounted) {

@@ -32,14 +32,13 @@ export default async function CircuitosPage() {
 
       <div className="space-y-3">
         {(series ?? []).map((s) => (
-          <Link
+          <div
             key={s.id}
-            href={`/admin/circuitos/${s.id}`}
-            className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white p-4 hover:border-blue-300 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-blue-700"
+            className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900"
           >
             <div>
               <div className="font-semibold text-slate-900 dark:text-white">
-                {s.name}
+                <Link href={`/admin/circuitos/${s.id}`} className="hover:text-blue-700 dark:hover:text-blue-400">{s.name}</Link>
                 {!s.is_active && (
                   <span className="ml-2 rounded-full bg-slate-200 px-2 py-0.5 text-xs text-slate-600 dark:bg-slate-700 dark:text-slate-300">
                     Inactivo
@@ -50,8 +49,12 @@ export default async function CircuitosPage() {
                 {regionName.get(s.region_id as string) ?? "—"} · {circuitHost(s.subdomain as string)} · /{s.slug}/
               </div>
             </div>
-            <span className="text-sm text-slate-500 dark:text-slate-400">{eventCount.get(s.id as string) ?? 0} evento(s)</span>
-          </Link>
+            <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1 text-sm">
+              <span className="text-slate-500 dark:text-slate-400">{eventCount.get(s.id as string) ?? 0} evento(s)</span>
+              <Link href={`/admin/circuitos/${s.id}/temporada`} className="font-semibold text-blue-600 dark:text-blue-400">Temporada</Link>
+              <Link href={`/admin/circuitos/${s.id}`} className="font-semibold text-blue-600 dark:text-blue-400">Editar</Link>
+            </div>
+          </div>
         ))}
         {!(series ?? []).length && <p className="text-slate-500 dark:text-slate-400">No hay circuitos.</p>}
       </div>

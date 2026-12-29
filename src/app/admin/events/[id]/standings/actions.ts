@@ -27,5 +27,6 @@ export async function switchToBinomioAction(formData: FormData) {
     .upsert({ series_id: seriesId, rider_id: riderId, created_by: user.id, created_at: now.toISOString() }, { onConflict: "series_id,rider_id" });
   if (error) throw new Error(error.message);
 
-  revalidatePath(`/admin/events/${eventId}/standings`);
+  if (eventId) revalidatePath(`/admin/events/${eventId}/standings`);
+  revalidatePath(`/admin/circuitos/${seriesId}/temporada`);
 }

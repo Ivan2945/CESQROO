@@ -7,6 +7,10 @@ export type Eligibility = {
   awardPlace: number | null;
 };
 
+export function requiredShows(totalShows: number, minPct: number): number {
+  return Math.min(totalShows - 1, Math.ceil((totalShows * minPct) / 100));
+}
+
 export type EligibilityContext = {
   required: number;
   regularTotal: number;
@@ -27,7 +31,7 @@ export function eligibilityContext(input: {
   const regular = input.eventIds.filter((id) => id !== finalId);
   const regularTotal = Math.max(input.shows - 1, regular.length);
   return {
-    required: Math.ceil((regularTotal * input.minPct) / 100),
+    required: requiredShows(regularTotal + 1, input.minPct),
     regularTotal,
     regularDone: input.doneIds.filter((id) => id !== finalId),
     finalId,

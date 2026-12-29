@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { SeasonSettings } from "@/lib/season/calendar";
+import { requiredShows } from "@/lib/season/eligibility";
 import { saveSeasonSettingsAction } from "./actions";
 
 const input =
@@ -28,7 +29,7 @@ export default function SeasonSettingsForm({
   const patch = (p: Partial<SeasonSettings>) => setForm((prev) => ({ ...prev, ...p }));
 
   const regular = form.shows && form.shows > 1 ? form.shows - 1 : 0;
-  const required = Math.ceil((regular * form.min_pct) / 100);
+  const required = regular > 0 ? requiredShows(regular + 1, form.min_pct) : 0;
 
   async function save() {
     setSaving(true);
@@ -65,7 +66,7 @@ export default function SeasonSettingsForm({
         <label className={label}>
           Asistencia mínima (%)
           <input type="number" min={1} max={100} value={form.min_pct} onChange={(e) => patch({ min_pct: Number(e.target.value) })} className={input} />
-          <span className={hint}>Se calcula sin contar la final.</span>
+          <span className={hint}>Se calcula sobre el total de concursos. Asistir a la final no suma para este mínimo.</span>
         </label>
         <label className={label + " sm:col-span-2"}>
           Final
@@ -81,7 +82,7 @@ export default function SeasonSettingsForm({
       </div>
       {regular > 0 && (
         <p className="mt-4 text-sm text-slate-700 dark:text-slate-300">
-          Para premiar se necesitan <b>{required}</b> de {regular} concursos, más la final.
+          Para premiar se necesitan <b>{required}</b> concursos más la final (temporada de {regular + 1}).
         </p>
       )}
       <div className="mt-4 flex items-center gap-3">

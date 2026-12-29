@@ -117,7 +117,7 @@ export default async function SeasonPage({
           {context ? (
             <div className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
               <p>
-                Para premiar: <b>{context.required}</b> de {context.regularTotal} concursos en la misma categoría y sección, más la final.
+                Para premiar: <b>{context.required}</b> concursos en la misma categoría y sección, más la final (temporada de {context.regularTotal + 1}).
                 {!context.finalDone && last && ` Situación después de ${last.name}.`}
               </p>
               {!context.finalId && (

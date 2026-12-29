@@ -79,6 +79,8 @@ export function classFormatFromSetup(format: string, p: Record<string, number> =
 function baseFormatFromSetup(format: string, p: Record<string, number> = {}): BaseClassFormat {
   const n = (v: number | undefined, d = 0) => (Number.isFinite(v as number) ? (v as number) : d);
   switch (format) {
+    case "participation":
+      return { kind: "participation" };
     case "time_only":
       return { kind: "time_only" };
     case "table_a":
@@ -103,7 +105,7 @@ function baseFormatFromSetup(format: string, p: Record<string, number> = {}): Ba
 // How CESQROO runs each height by default (overridable per class in setup).
 export function defaultFormatForHeight(height: string): FormatKind {
   const h = (height || "").toLowerCase();
-  if (h === "cruces") return "time_only";
+  if (h === "cruces") return "participation";
   if (h === "40cm" || h === "60cm") return "optimum_window";
   if (h === "75cm") return "optimum_two_round";
   if (h === "80cm") return "two_phase_special";

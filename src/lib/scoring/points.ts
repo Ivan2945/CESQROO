@@ -3,7 +3,7 @@
 // down to 0; ties share the average of the places they occupy; sections with
 // more than 20 starters use a linear scale; FC/T (and non-placers) earn 0.
 
-import type { ScoredRow } from "./types";
+import type { ClassFormat, ScoredRow } from "./types";
 
 // Base points for a single placing in a normal (≤20 starters) section.
 export function basePoints(rank: number): number {
@@ -62,6 +62,17 @@ export function sectionPoints(rows: ScoredRow[]): Map<string, number> {
   }
 
   return out;
+}
+
+export const PARTICIPATION_POINTS = 1;
+
+export function classPoints(format: ClassFormat, rows: ScoredRow[]): Map<string, number> {
+  if (format.kind !== "participation") return sectionPoints(rows);
+  return new Map(rows.map((r) => [r.id, r.rankSection != null && !isHorsConcoursSection(r.section) ? PARTICIPATION_POINTS : 0]));
+}
+
+export function isHorsConcoursSection(section: string): boolean {
+  return ["training", "fc"].includes((section || "").trim().toLowerCase());
 }
 
 // Aggregate points across days (or classes) for each binomio id.

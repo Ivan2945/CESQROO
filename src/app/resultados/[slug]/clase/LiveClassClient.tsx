@@ -74,6 +74,7 @@ export default function LiveClassClient({ slug, height, day }: { slug: string; h
   // Ideal-time class before it's finalized: keep time faults and the difference
   // (which would reveal the ranking) out of view until the class is finalized.
   const idealHide = idealCol && !data.showRanking;
+  const participation = data.format === "participation";
   const resultCols = threeCol ? 3 : twoCol ? 2 : idealCol ? 2 : 1;
 
   return (
@@ -98,7 +99,7 @@ export default function LiveClassClient({ slug, height, day }: { slug: string; h
 
       <section className="mb-5 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
         <h2 className="mb-2 text-sm font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-          {data.showRanking ? "Clasificación" : "Resultados (clasificación al finalizar)"}
+          {participation ? "Participantes" : data.showRanking ? "Clasificación" : "Resultados (clasificación al finalizar)"}
         </h2>
         {!data.showRanking && (
           <p className="mb-2 rounded-md bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
@@ -120,7 +121,7 @@ export default function LiveClassClient({ slug, height, day }: { slug: string; h
                 ) : idealCol ? (
                   <><th className="p-2">R</th><th className="p-2">Dif.</th></>
                 ) : (
-                  <th className="p-2">R</th>
+                  <th className="p-2">{participation ? "Tiempo" : "R"}</th>
                 )}
               </tr></thead>
               <tbody>
@@ -156,7 +157,7 @@ export default function LiveClassClient({ slug, height, day }: { slug: string; h
                         </td>
                       </>
                     ) : (
-                      <td className="p-2 text-center font-bold text-slate-900 dark:text-white">{rCell(r.sJump, r.sTimePen, r.t1, idealHide)}</td>
+                      <td className="p-2 text-center font-bold text-slate-900 dark:text-white">{participation ? num2(r.t1) : rCell(r.sJump, r.sTimePen, r.t1, idealHide)}</td>
                     )}
                   </tr>
                 ))}
@@ -166,7 +167,9 @@ export default function LiveClassClient({ slug, height, day }: { slug: string; h
         )}
         {data.ranking.length > 0 && (
           <p className="mt-2 text-[11px] text-slate-400 dark:text-slate-500">
-            R = faltas/tiempo · con faltas de tiempo: total (obstáculo+tiempo)/tiempo
+            {participation
+              ? "Prueba de participación: todos reciben el 1er lugar."
+              : "R = faltas/tiempo · con faltas de tiempo: total (obstáculo+tiempo)/tiempo"}
           </p>
         )}
       </section>

@@ -77,7 +77,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   const resByEntry = new Map((results ?? []).map((r) => [r.entry_id, r]));
   const hasResult = (id: string) => {
     const r = resByEntry.get(id);
-    return !!r && (r.r1_time != null || (r.r1_faults && r.r1_faults !== "") || (r.r1_status && r.r1_status !== "OK"));
+    return !!r && (format === "participation" || r.r1_time != null || (r.r1_faults && r.r1_faults !== "") || (r.r1_status && r.r1_status !== "OK"));
   };
 
   // Build ranking inputs from scored binomios (cancelled entries never rank).
@@ -128,7 +128,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
       // two-phase special, a phase-2 elimination (r1 OK) shows the phase-2 status.
       const r1s = r?.r1_status || "OK";
       const r2s = r?.r2_status || "OK";
-      const status = cancelled ? "NP" : r1s !== "OK" ? r1s : format === "two_phase_special" && r2s !== "OK" ? r2s : "OK";
+      const rawStatus = cancelled ? "NP" : r1s !== "OK" ? r1s : format === "two_phase_special" && r2s !== "OK" ? r2s : "OK";
+      const status = format === "participation" && (rawStatus === "EL" || rawStatus === "RT") ? "OK" : rawStatus;
       const placeable = !cancelled && !!s && s.rankSection != null;
       const jf1 = r ? parseFaultShorthand(r.r1_faults) : 0;
       const jf2 = r ? parseFaultShorthand(r.r2_faults) : 0;

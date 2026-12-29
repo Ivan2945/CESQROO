@@ -206,6 +206,9 @@ export function computeEventStats(
         const p = mixed.includes(sec) ? paramsForSection(baseParams, sec) : baseParams;
 
         switch (format) {
+          case "participation":
+            if (roundClear(r.r1_faults, r.r1_time, r.r1_status, null, false)) clears += 1;
+            break;
           case "time_only":
             if (roundClear(r.r1_faults, r.r1_time, r.r1_status, null)) clears += 1;
             break;

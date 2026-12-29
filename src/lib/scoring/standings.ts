@@ -21,7 +21,7 @@
 // of classes (one event vs every event in a series); see standingsData.ts.
 
 import { scoreClass } from "./formats";
-import { sectionPoints } from "./points";
+import { classPoints, isHorsConcoursSection } from "./points";
 import type { ClassFormat, ScoreInput } from "./types";
 
 export type PointsEntity = "binomio" | "rider" | "choice";
@@ -37,6 +37,7 @@ export type StandingsRule = {
   // (overrides sections/section_fallback). Keyed by height → scoring sections.
   points_sections_by_height?: Record<string, string[]>;
   per_day_cap: "first_class" | "none" | { max: number };
+  participation_points?: boolean;
 };
 
 // A binomio's inputs for one class, plus the metadata standings need.
@@ -82,6 +83,7 @@ export type Championship = {
 // ---------------------------------------------------------------------------
 
 export const COMBINED_LABEL = "General";
+export const PARTICIPATION_LABEL = "Participación";
 
 const strip = (e: StandingEntryInput): ScoreInput => ({ id: e.id, section: e.section, r1: e.r1, r2: e.r2 });
 
@@ -110,6 +112,7 @@ type Participation = {
   order: number;
   points: number;
   rank: number | null;
+  participation: boolean;
 };
 
 // Per-day cap. "first_class": for each KEY (binomio or rider), only its earliest
@@ -127,6 +130,10 @@ function applyPerDayCap(parts: Participation[], rule: StandingsRule, firstByKeyD
     // sections that don't award points), so an earlier non-scoring ride (e.g.
     // Libre at a height whose points go to Abierta) still uses up the cap.
     parts.forEach((p, i) => {
+      if (p.participation) {
+        counted.add(i);
+        return;
+      }
       const first = firstByKeyDay.get(`${p.entity}|${p.key}|${p.eventId}|${p.day}`);
       if (first != null && p.order === first) counted.add(i);
     });
@@ -134,6 +141,10 @@ function applyPerDayCap(parts: Participation[], rule: StandingsRule, firstByKeyD
   }
   const groups = new Map<string, number[]>();
   parts.forEach((p, i) => {
+    if (p.participation) {
+      counted.add(i);
+      return;
+    }
     const k = `${p.key}|${p.eventId}|${p.day}`;
     (groups.get(k) ?? groups.set(k, []).get(k)!).push(i);
   });
@@ -173,6 +184,10 @@ export function computeStandings(classes: ClassForStandings[], rule: StandingsRu
   };
 
   const poolsFor = (cls: ClassForStandings): { label: string; sections: string[] }[] => {
+    if (cls.format.kind === "participation") {
+      const sections = [...new Set(cls.entries.map((e) => e.section))].filter((s) => !isHorsConcoursSection(s));
+      return rule.participation_points && sections.length ? [{ label: PARTICIPATION_LABEL, sections }] : [];
+    }
     const scoring = sectionsByHeight.get(cls.height) ?? [];
     if (cls.format.combined && cls.format.bySection) {
       const mixed = scoring.filter((s) => cls.format.bySection![s]);
@@ -196,14 +211,14 @@ export function computeStandings(classes: ClassForStandings[], rule: StandingsRu
       if (rankPool.length === 0) continue;
 
       const scored = scoreClass(cls.format, rankPool.map(strip));
-      const pts = sectionPoints(cls.format.combined ? scored.map((r) => ({ ...r, section })) : scored);
+      const pts = classPoints(cls.format, cls.format.combined ? scored.map((r) => ({ ...r, section })) : scored);
       const labels = labelsByHeight.get(cls.height) ?? labelsByHeight.set(cls.height, []).get(cls.height)!;
       if (!labels.includes(section)) labels.push(section);
       const rankById = new Map(scored.map((s) => [s.id, s.rankSection ?? null])); // entryId -> section placing
       for (const e of rankPool) {
         if (!eligible(e)) continue;
         const p = pts.get(e.id);
-        if (p == null) continue;
+        if (p == null || (cls.format.kind === "participation" && p === 0)) continue;
         const rider = byRider(e);
         parts.push({
           key: rider ? e.riderKey : e.binomioKey,
@@ -219,6 +234,7 @@ export function computeStandings(classes: ClassForStandings[], rule: StandingsRu
           order: cls.order * 10000 + (e.startNo ?? 9999),
           points: p,
           rank: rankById.get(e.id) ?? null,
+          participation: cls.format.kind === "participation",
         });
       }
     }
@@ -235,7 +251,8 @@ export function computeStandings(classes: ClassForStandings[], rule: StandingsRu
     if (cur == null || order < cur) firstByKeyDay.set(k, order);
   };
   for (const c of classes) {
-    if ((sectionsByHeight.get(c.height) ?? []).length === 0) continue; // non-championship height (e.g. Cruces)
+    if (c.format.kind === "participation") continue;
+    if ((sectionsByHeight.get(c.height) ?? []).length === 0) continue; // non-championship height
     for (const e of c.entries) {
       if (e.r1?.status === "NP") continue; // didn't actually compete → doesn't use the cap
       const order = c.order * 10000 + (e.startNo ?? 9999);

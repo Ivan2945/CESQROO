@@ -10,6 +10,7 @@ import { CountPills } from "@/app/_components/CountPills";
 export const dynamic = "force-dynamic";
 
 const FORMAT_LABEL: Record<string, string> = {
+  participation: "Participación (todos 1º)",
   time_only: "Contra reloj",
   table_a: "Tabla A",
   table_a_jo: "Tabla A c/ desempate",

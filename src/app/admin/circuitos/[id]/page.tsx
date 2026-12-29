@@ -87,7 +87,7 @@ export default async function CircuitoPage({ params }: { params: Promise<{ id: s
 
       <PointsRulesEditor
         seriesId={s.id}
-        heights={normalizeConfig(s.default_config ?? TEMPLATE_CONFIG).heights.filter((h) => h.toLowerCase() !== "cruces")}
+        heights={normalizeConfig(s.default_config ?? TEMPLATE_CONFIG).heights}
         initial={{
           mini_series: normalizeScopeRule(s.standings_config as SeriesStandingsConfig | null, "mini_series"),
           season: normalizeScopeRule(s.standings_config as SeriesStandingsConfig | null, "season"),

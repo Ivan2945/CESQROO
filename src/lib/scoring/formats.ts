@@ -46,6 +46,11 @@ const NO_PLACE: Raw = { jumpPens: null, timePens: null, totalPens: null, tieTime
 
 function scoreOne(fmt: BaseClassFormat, e: ScoreInput): Raw {
   const s1 = statusOf(e.r1);
+  if (fmt.kind === "participation") {
+    return s1 === "NP" || s1 === "FC" || s1 === "T"
+      ? NO_PLACE
+      : { jumpPens: 0, timePens: 0, totalPens: 0, tieTime: 0, tier: 0 };
+  }
   // A binomio that did not complete round 1 (NP/EL/RT) or is hors concours
   // (FC/T) takes no placing in any format.
   if (!completed(s1) || e.r1.timeSec == null) return NO_PLACE;

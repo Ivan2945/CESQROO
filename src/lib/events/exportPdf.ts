@@ -1,6 +1,7 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage, type Color } from "pdf-lib";
 import { headersFor, rowFor, type ClassBlock, type Variant } from "@/lib/events/exportWorkbook";
 import type { Statement, RiderBreakdown } from "@/lib/events/billing";
+import type { DayResultClass } from "@/lib/events/dayResults";
 
 const PAGE_W = 612; // US Letter, points
 const PAGE_H = 792;
@@ -401,6 +402,128 @@ export async function buildMasterListPdf(opts: {
       hline(page, yTop + ROW, "dotted", d.left, d.right, d.gray);
       yTop += ROW;
     }
+  }
+
+  return Buffer.from(await d.pdf.save());
+}
+
+export async function buildDetailedResultsPdf(opts: {
+  eventName: string;
+  days: { day: string; classes: DayResultClass[] }[];
+  title?: string;
+  subtitle?: string;
+  datesText?: string;
+  logo?: string | null;
+}): Promise<Buffer> {
+  const d = await createBrandedDoc(opts);
+  const bottom = PAGE_H - M - 14;
+  const LINE = 15;
+  const band = rgb(0.93, 0.95, 0.97);
+
+  let page!: PDFPage;
+  let yTop = 0;
+  let currentDay = "";
+
+  const text = (value: string, x: number, size: number, font: PDFFont, color: Color) =>
+    page.drawText(value, { x, y: PAGE_H - yTop - size, size, font, color });
+
+  const newPage = () => {
+    page = d.pdf.addPage([PAGE_W, PAGE_H]);
+    yTop = d.drawPageHeader(page);
+    text(`Resultados · ${currentDay}`, d.left, 11, d.fontB, d.gray);
+    yTop += 20;
+    page.drawText("Faltas con penalización de tiempo: total (obstáculo+tiempo). RM suma 6 s al tiempo.", {
+      x: d.left,
+      y: M - 12,
+      size: 7,
+      font: d.font,
+      color: d.gray,
+    });
+  };
+
+  for (const { day, classes } of opts.days) {
+    currentDay = day;
+    newPage();
+
+    classes.forEach((c, ci) => {
+      const base = c.combined ? ["Lugar", "Club", "Jinete", "Caballo", "Secc."] : ["Lugar", "Club", "Jinete", "Caballo"];
+      const baseWeights = c.combined ? [30, 88, 118, 88, 34] : [30, 98, 128, 98];
+      const detailWeights = c.detailColumns.map((col) => (col.label === "Faltas" ? 40 : 38));
+      const { colW, colX } = colsFromWeights([...baseWeights, ...detailWeights], d.left, d.right);
+      const grouped = c.detailColumns.some((col) => col.group);
+
+      const drawTitle = (cont: boolean) => {
+        const suffix = cont ? " (cont.)" : c.finished ? "" : " (en progreso)";
+        text(`Prueba ${c.index} · ${c.height}${suffix}`, d.left, 11, d.fontB, d.black);
+        yTop += 16;
+        if (!cont && c.detailNote) {
+          text(c.detailNote, d.left, 8, d.font, d.gray);
+          yTop += 13;
+        }
+      };
+
+      const drawHead = () => {
+        if (grouped) {
+          let i = 0;
+          while (i < c.detailColumns.length) {
+            const group = c.detailColumns[i].group;
+            let end = i;
+            while (end + 1 < c.detailColumns.length && c.detailColumns[end + 1].group === group) end += 1;
+            const from = colX[base.length + i];
+            const to = colX[base.length + end] + colW[base.length + end];
+            const w = d.fontB.widthOfTextAtSize(group, 7.5);
+            text(group, from + (to - from - w) / 2, 7.5, d.fontB, d.gray);
+            page.drawLine({
+              start: { x: from + 3, y: PAGE_H - yTop - 10 },
+              end: { x: to - 3, y: PAGE_H - yTop - 10 },
+              thickness: 0.5,
+              color: d.gray,
+            });
+            i = end + 1;
+          }
+          yTop += 11;
+        }
+        drawRow(page, [...base, ...c.detailColumns.map((col) => col.label)], yTop, d.fontB, colX, colW, d.black, LINE);
+        hline(page, yTop + LINE, "solid", d.left, d.right, d.black);
+        yTop += LINE;
+      };
+
+      const drawSection = (section: string) => {
+        page.drawRectangle({ x: d.left, y: PAGE_H - yTop - LINE, width: d.right - d.left, height: LINE, color: band });
+        page.drawText(section, { x: d.left + 5, y: PAGE_H - yTop - 10.5, size: 8, font: d.fontB, color: d.black });
+        yTop += LINE;
+      };
+
+      const opening = 16 + (c.detailNote ? 13 : 0) + (grouped ? 11 : 0) + LINE * 3;
+      if (ci > 0) yTop += 14;
+      if (yTop + opening > bottom) newPage();
+      drawTitle(false);
+      drawHead();
+
+      let section: string | null = null;
+      for (const r of c.rows) {
+        const opensSection = !c.combined && r.section !== section;
+        if (yTop + LINE * (opensSection ? 2 : 1) > bottom) {
+          newPage();
+          drawTitle(true);
+          drawHead();
+          if (!c.combined && !opensSection && r.section) drawSection(`${r.section} (cont.)`);
+        }
+        if (opensSection) {
+          section = r.section;
+          if (r.section) drawSection(r.section);
+        }
+        const place = r.place ?? (r.status !== "OK" ? r.status : "—");
+        const color = r.place == null ? d.gray : d.black;
+        const cells = c.combined
+          ? [place, r.club, r.rider, r.horse, r.section, ...r.detail]
+          : [place, r.club, r.rider, r.horse, ...r.detail];
+        drawRow(page, cells.slice(0, 1), yTop, d.fontB, colX, colW, color, LINE);
+        drawRow(page, cells.slice(1), yTop, d.font, colX.slice(1), colW.slice(1), color, LINE);
+        hline(page, yTop + LINE, "dotted", d.left, d.right, d.gray);
+        yTop += LINE;
+      }
+    });
   }
 
   return Buffer.from(await d.pdf.save());

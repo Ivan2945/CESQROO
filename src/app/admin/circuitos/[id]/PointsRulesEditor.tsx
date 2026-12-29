@@ -71,13 +71,16 @@ export default function PointsRulesEditor({ seriesId, heights, initial }: { seri
                   <div>
                     <span className="mb-1 block">Puntos por altura</span>
                     <div className="space-y-1">
-                      {heights.map((h) => (
+                      {heights.filter((h) => key === "season" || h !== "Cruces").map((h) => (
                         <div key={h} className="flex items-center justify-between gap-2">
-                          <span className="font-medium text-slate-900 dark:text-white">{h}</span>
+                          <span className="font-medium text-slate-900 dark:text-white">
+                            {h}
+                            {h === "Cruces" && <span className="ml-1.5 text-xs font-normal text-slate-500 dark:text-slate-400">1 punto por participar</span>}
+                          </span>
                           <select className={select} value={r.entity_by_height[h] ?? "binomio"} onChange={(e) => setEntity(key, h, e.target.value as PointsEntity)}>
                             <option value="binomio">Binomio</option>
                             <option value="rider">Jinete</option>
-                            <option value="choice">A elección</option>
+                            {h !== "Cruces" && <option value="choice">A elección</option>}
                           </select>
                         </div>
                       ))}

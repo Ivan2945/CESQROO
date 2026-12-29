@@ -1,9 +1,10 @@
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { normalizeConfig, activeHeightsForDay, startNumberForDay, mixedSectionNames } from "@/lib/events/config";
 import { scoreClass } from "@/lib/scoring/formats";
-import { classFormatFromSetup, defaultFormatForHeight } from "@/lib/scoring/portal";
+import { classFormatFromSetup, defaultFormatForHeight, paramsForSection } from "@/lib/scoring/portal";
 import type { ScoreInput } from "@/lib/scoring/types";
 import { parseFaultShorthand, hasFallMarker } from "@/lib/scoring/faults";
+import { allowedTimeNote, detailCells, detailColumns, type DetailColumn } from "@/lib/events/resultDetail";
 
 export type DayResultRow = {
   place: number | null;
@@ -13,6 +14,7 @@ export type DayResultRow = {
   section: string;
   resultado: string;
   status: string;
+  detail: string[];
 };
 
 export type DayResultClass = {
@@ -20,6 +22,9 @@ export type DayResultClass = {
   height: string;
   note?: string;
   finished: boolean;
+  combined: boolean;
+  detailNote?: string;
+  detailColumns: DetailColumn[];
   rows: DayResultRow[];
 };
 
@@ -38,7 +43,7 @@ export async function computeDayResults(
 
   const [{ data: ent }, { data: setups }, { data: results }] = await Promise.all([
     supabaseAdmin.from("event_entries").select("id, club_id, rider_name, horse_name, height, section, days, status").eq("event_id", event.id),
-    supabaseAdmin.from("event_class_setup").select("height, format, params, status").eq("event_id", event.id).eq("day", day),
+    supabaseAdmin.from("event_class_setup").select("height, format, params, status, start_order").eq("event_id", event.id).eq("day", day),
     supabaseAdmin.from("event_results").select("entry_id, height, day, r1_faults, r1_time, r1_status, r2_faults, r2_time, r2_status").eq("event_id", event.id).eq("day", day),
   ]);
 
@@ -50,9 +55,9 @@ export async function computeDayResults(
   const clubById = new Map((clubRows ?? []).map((c) => [c.id, c.name]));
   const setupByHeight = new Map((setups ?? []).map((s) => [s.height, s]));
   const resByEntry = new Map((results ?? []).map((r) => [r.entry_id, r]));
-  const hasResult = (id: string) => {
+  const hasResult = (id: string, format: string) => {
     const r = resByEntry.get(id);
-    return !!r && (r.r1_time != null || (r.r1_faults && r.r1_faults !== "") || (r.r1_status && r.r1_status !== "OK"));
+    return !!r && (format === "participation" || r.r1_time != null || (r.r1_faults && r.r1_faults !== "") || (r.r1_status && r.r1_status !== "OK"));
   };
   const eff = (tv: number | null | undefined, f: string | null | undefined) => {
     const x = num(tv);
@@ -76,10 +81,15 @@ export async function computeDayResults(
     const setup = setupByHeight.get(height);
     const format = setup?.format || defaultFormatForHeight(height);
     const params = (setup?.params ?? {}) as Record<string, number>;
-    const fmt = classFormatFromSetup(format, params, mixedSectionNames(config, height));
+    const mixed = mixedSectionNames(config, height);
+    const fmt = classFormatFromSetup(format, params, mixed);
+    const participation = format === "participation";
     const isIdeal = format === "optimum_window";
 
-    const done = inClass.filter((e) => hasResult(e.id));
+    const drawn = new Map(((setup?.start_order ?? []) as { entry_id: string }[]).map((o, i) => [o.entry_id, i]));
+    const done = inClass
+      .filter((e) => hasResult(e.id, format))
+      .sort((a, b) => (drawn.get(a.id) ?? 1e9) - (drawn.get(b.id) ?? 1e9));
     if (done.length === 0) continue;
 
     const inputs: ScoreInput[] = done.map((e) => {
@@ -87,7 +97,7 @@ export async function computeDayResults(
       return {
         id: e.id, section: e.section || "—",
         r1: { faults: parseFaultShorthand(r.r1_faults), timeSec: r.r1_status === "NP" ? null : num(r.r1_time), fell: hasFallMarker(r.r1_faults), status: (r.r1_status || "OK") as ScoreInput["r1"]["status"] },
-        r2: { faults: parseFaultShorthand(r.r2_faults), timeSec: eff(r.r2_time, r.r2_faults), fell: hasFallMarker(r.r2_faults), status: (r.r2_status || "OK") as ScoreInput["r1"]["status"] },
+        r2: { faults: parseFaultShorthand(r.r2_faults), timeSec: num(r.r2_time), fell: hasFallMarker(r.r2_faults), status: (r.r2_status || "OK") as ScoreInput["r1"]["status"] },
       };
     });
     const scored = scoreClass(fmt, inputs);
@@ -100,10 +110,13 @@ export async function computeDayResults(
       const place = placeable ? s!.rankSection : null;
       const r1s = r.r1_status || "OK";
       const r2s = r.r2_status || "OK";
-      const status = r1s !== "OK" ? r1s : format === "two_phase_special" && r2s !== "OK" ? r2s : "OK";
+      const rawStatus = r1s !== "OK" ? r1s : format === "two_phase_special" && r2s !== "OK" ? r2s : "OK";
+      const status = participation && (rawStatus === "EL" || rawStatus === "RT") ? "OK" : rawStatus;
       const t1 = eff(r.r1_time, r.r1_faults);
       const resultado = placeable
-        ? isIdeal
+        ? participation
+          ? t2(t1)
+          : isIdeal
           ? `${p2(s!.totalPens)} // ${t2(t1)} // dif ${t2(s!.tieTime)}`
           : `${p2(s!.totalPens)} // ${t2(s!.tieTime)}`
         : status !== "OK" ? status : "—";
@@ -115,6 +128,7 @@ export async function computeDayResults(
         section: e.section || "",
         resultado,
         status,
+        detail: detailCells(format, r, mixed.includes(e.section) ? paramsForSection(params, e.section) : params),
       };
     });
     rows.sort(
@@ -126,7 +140,7 @@ export async function computeDayResults(
     const note = isIdeal && params.optimumSec
       ? `Tiempo — mín: ${t2(params.lowerSec)} · óptimo: ${t2(params.optimumSec)} · máx: ${t2(params.upperSec)}`
       : undefined;
-    classes.push({ index: idx, height, note, finished: setup?.status === "finished", rows });
+    classes.push({ index: idx, height, note, finished: setup?.status === "finished", combined: !!fmt.combined, detailNote: note ?? allowedTimeNote(format, params, mixed), detailColumns: detailColumns(format), rows });
   }
 
   return { allFinalized, classes };

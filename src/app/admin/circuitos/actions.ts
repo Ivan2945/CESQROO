@@ -122,7 +122,7 @@ export async function saveSeriesPointsAction(
     eligibility: r.eligibility === "zero" || r.eligibility === "exclude" ? r.eligibility : "all",
     per_day_cap: r.per_day_cap === "none" ? "none" : "first_class",
     entity_by_height: Object.fromEntries(
-      Object.entries(r.entity_by_height ?? {}).filter(([, v]) => v === "rider" || v === "choice")
+      Object.entries(r.entity_by_height ?? {}).filter(([h, v]) => v === "rider" || v === "choice" || (h === "Cruces" && v === "binomio"))
     ),
   });
   const next: SeriesStandingsConfig = {

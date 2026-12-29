@@ -34,7 +34,8 @@ export type ScoreInput = {
 // seconds and are normally precomputed from distance ÷ speed (the caller can use
 // timeAllowed() in formats.ts).
 export type BaseClassFormat =
-  | { kind: "time_only"; taSec?: number | null } // Cruces: rank by time, no jump faults
+  | { kind: "participation" }
+  | { kind: "time_only"; taSec?: number | null }
   | { kind: "table_a"; taSec: number } // 238 2.1
   | { kind: "table_a_jo"; taSec: number; joTaSec: number } // 238 2.2 (jump-off)
   | { kind: "two_phase"; ta1Sec: number; ta2Sec: number } // 274 1.5.3 (phase 2 for clear phase 1)

@@ -22,6 +22,7 @@ export type CountSetup = {
   height: string;
   day: string;
   start_order: { entry_id: string }[] | null;
+  format?: string | null;
 };
 
 export function binomioDayKey(
@@ -61,10 +62,11 @@ export function isNP(r: CountResult | undefined): boolean {
   return !!r && r.r1_status === "NP";
 }
 
-export function isResolved(r: CountResult | undefined): boolean {
+export function isResolved(r: CountResult | undefined, format?: string | null): boolean {
   return (
     !!r &&
-    (r.r1_time != null ||
+    ((format === "participation" && r.r1_status !== "NP") ||
+      r.r1_time != null ||
       (!!r.r1_faults && r.r1_faults !== "") ||
       (!!r.r1_status && r.r1_status !== "OK" && r.r1_status !== "NP") ||
       r.r2_time != null ||
@@ -108,7 +110,7 @@ export function classCount(
     const r = resultFor(byKey, e, day);
     if (isNP(r)) continue;
     total += 1;
-    if (isResolved(r)) scored += 1;
+    if (isResolved(r, setup?.format)) scored += 1;
   }
   return { total, scored };
 }

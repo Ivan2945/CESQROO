@@ -4,7 +4,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { Combobox } from "@/app/signup/[slug]/Combobox";
 import {
   scoreClass,
-  sectionPoints,
+  classPoints,
   parseFaultShorthand,
   hasFallMarker,
   classFormatFromSetup,
@@ -37,7 +37,8 @@ import { FarmtekPanel } from "./FarmtekPanel";
 
 const STATUSES = ["OK", "NP", "EL", "RT", "FC", "T"];
 const FORMAT_LABELS: Record<string, string> = {
-  time_only: "Cruces — solo tiempo",
+  participation: "Participación (todos 1º)",
+  time_only: "Contra reloj (solo tiempo)",
   table_a: "Table A (sin desempate)",
   table_a_jo: "Table A con desempate",
   two_phase: "Two-Phase normal",
@@ -469,7 +470,7 @@ function ClassScoring({ slug, boot, height, day, onBack, onSetupSaved }: {
             scored: true, committed: true,
           };
         }
-        const committed = !!r && (r.r1Faults !== "" || r.r1Time != null || r.r1Status !== "OK");
+        const committed = !!r && (format === "participation" || r.r1Faults !== "" || r.r1Time != null || r.r1Status !== "OK");
         return {
           entryId: o.entryId, no: o.no, rider: o.rider, horse: o.horse, section: o.section, club, ext,
           f1: r?.r1Faults ?? "", t1: r?.r1Time != null ? String(r.r1Time) : "", status1: r?.r1Status ?? "OK",
@@ -515,7 +516,7 @@ function ClassScoring({ slug, boot, height, day, onBack, onSetupSaved }: {
       r2: hasR2 ? { faults: parseFaultShorthand(r.f2), timeSec: num(r.t2), fell: hasFallMarker(r.f2), status: (hasStatus2 ? r.status2 : "OK") as Status } : null,
     }));
     const scored = scoreClass(fmtObj, inputs);
-    const pts = sectionPoints(scored);
+    const pts = classPoints(fmtObj, scored);
     return { byId: Object.fromEntries(scored.map((s) => [s.id, s])) as Record<string, ScoredRow>, points: Object.fromEntries([...pts.entries()]) };
   }, [rows, fmtObj, hasR2, hasStatus2]);
 
@@ -723,7 +724,7 @@ function ClassScoring({ slug, boot, height, day, onBack, onSetupSaved }: {
         if (p.t1 != null) { if (lower && p.t1 < lower) tp = Math.ceil(lower - p.t1); else if (upper && p.t1 > upper) tp = Math.ceil(p.t1 - upper); }
         return p.jf1 + tp;
       }
-      if (format === "time_only" || format === "table_c") return p.jf1;
+      if (format === "participation" || format === "time_only" || format === "table_c") return p.jf1;
       return p.jf1 + p.tp1;
     }
     const p1 = p.jf1 + p.tp1;

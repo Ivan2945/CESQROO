@@ -1308,7 +1308,11 @@ export default function ConfigEditor({
                     <td className="sticky left-0 bg-white px-3 py-2 font-semibold text-slate-700 dark:bg-slate-900 dark:text-slate-200">
                       {h}
                     </td>
-                    {isMixed(h) ? (
+                    {h === "Cruces" ? (
+                      <td colSpan={sections.length} className="px-3 py-2 text-xs text-slate-600 dark:text-slate-300">
+                        1 punto por participar en el campeonato del circuito (todos 1er lugar)
+                      </td>
+                    ) : isMixed(h) ? (
                       <td colSpan={sections.length} className="px-3 py-2">
                         <label className="inline-flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
                           <input

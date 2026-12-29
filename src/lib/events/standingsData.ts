@@ -59,6 +59,7 @@ export function normalizeScopeRule(cfg: SeriesStandingsConfig | null | undefined
           : "all";
   const entity: Record<string, PointsEntity> = { ...(s?.entity_by_height ?? {}) };
   if (!s?.entity_by_height && scope === "season") for (const h of cfg?.rider_points_heights ?? []) entity[h] = "choice";
+  if (scope === "season") entity.Cruces = entity.Cruces ?? "rider";
   return {
     enabled: s?.enabled ?? s != null,
     entity_by_height: entity,
@@ -73,6 +74,7 @@ function resolveRule(cfg: SeriesStandingsConfig | null | undefined, scope: Scope
     eligibility: r.eligibility,
     entity_by_height: r.entity_by_height,
     per_day_cap: r.per_day_cap,
+    participation_points: scope === "season",
     sections: cfg?.sections ?? DEFAULT_SECTIONS,
     section_fallback: cfg?.section_fallback ?? DEFAULT_FALLBACK,
   };
@@ -117,8 +119,8 @@ type ResultRow = {
   r2_status: string | null;
 };
 
-const hasResult = (r: ResultRow | undefined): r is ResultRow =>
-  !!r && (r.r1_time != null || (!!r.r1_faults && r.r1_faults !== "") || (!!r.r1_status && r.r1_status !== "OK"));
+const hasResult = (r: ResultRow | undefined, format: string): r is ResultRow =>
+  !!r && (format === "participation" || r.r1_time != null || (!!r.r1_faults && r.r1_faults !== "") || (!!r.r1_status && r.r1_status !== "OK"));
 
 // series table may not exist pre-migration -> fall back to defaults.
 async function resolveSeries(seriesId: string | null | undefined): Promise<{ name: string | null; cfg: SeriesStandingsConfig | null }> {
@@ -199,7 +201,7 @@ async function loadClasses(eventIds: string[]): Promise<ClassForStandings[]> {
         const inputs: StandingEntryInput[] = [];
         for (const e of inClass) {
           const r = resByKey.get(`${e.id}|${height}|${day}`);
-          if (!hasResult(r)) continue;
+          if (!hasResult(r, fmtKind)) continue;
           inputs.push({
             id: e.id,
             section: e.section || "—",

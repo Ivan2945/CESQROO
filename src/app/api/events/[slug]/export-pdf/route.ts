@@ -2,7 +2,8 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { canManageEventSlug } from "@/lib/auth/eventAccess";
 import { normalizeConfig, activeHeightsForDay, startNumberForDay, mixedSectionOrderByHeight } from "@/lib/events/config";
 import { buildClassesOrdered, type ExportEntry, type Variant } from "@/lib/events/exportWorkbook";
-import { buildDayPdf, buildMasterListPdf } from "@/lib/events/exportPdf";
+import { buildDayPdf, buildDetailedResultsPdf, buildMasterListPdf } from "@/lib/events/exportPdf";
+import { computeDayResults, type DayResultClass } from "@/lib/events/dayResults";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -27,7 +28,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     return Response.json({ error: "Solo un administrador del evento puede exportar." }, { status: 403 });
   }
 
-  let body: { day?: string; list?: string };
+  let body: { day?: string; days?: string[]; list?: string };
   try {
     body = await req.json();
   } catch {
@@ -42,7 +43,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
 
   const { data: event } = await supabaseAdmin
     .from("events")
-    .select("id, name, config, saturday_date, sunday_date, pdf_logo")
+    .select("id, name, config, saturday_date, sunday_date, pdf_logo, day_state")
     .eq("slug", slug)
     .single();
   if (!event) return Response.json({ error: "Evento no encontrado." }, { status: 404 });
@@ -73,6 +74,30 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       return "";
     }
   })();
+
+  if (list === "detalle") {
+    const requested = (Array.isArray(body.days) && body.days.length ? body.days : [day]).map(String);
+    const perDay: { day: string; classes: DayResultClass[] }[] = [];
+    for (const d of config.days.filter((x) => requested.includes(x))) {
+      const { classes } = await computeDayResults(event, d);
+      if (classes.length) perDay.push({ day: d, classes });
+    }
+    if (perDay.length === 0) return Response.json({ error: "Aún no hay resultados para exportar." }, { status: 404 });
+    const pdf = await buildDetailedResultsPdf({
+      eventName: event.name,
+      days: perDay,
+      title: config.header.title || event.name,
+      subtitle: config.header.subtitle || "",
+      datesText,
+      logo: event.pdf_logo ?? null,
+    });
+    const span = requested.length > 1 ? "Fin de semana" : day;
+    const name = `${safeFilename(event.name)} - ${safeFilename(span)} - Resultados con tiempos y faltas.pdf`;
+    return new Response(new Uint8Array(pdf), {
+      status: 200,
+      headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(name)}` },
+    });
+  }
 
   const { data: subs } = await supabaseAdmin
     .from("event_submissions")

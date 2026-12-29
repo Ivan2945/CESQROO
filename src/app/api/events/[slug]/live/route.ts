@@ -21,7 +21,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
 
   const [{ data: ent }, { data: setups }, { data: results }, { data: subs }] = await Promise.all([
     supabaseAdmin.from("event_entries").select("id, height, days, status, submission_id").eq("event_id", event.id),
-    supabaseAdmin.from("event_class_setup").select("height, day, status, start_order").eq("event_id", event.id),
+    supabaseAdmin.from("event_class_setup").select("height, day, status, start_order, format").eq("event_id", event.id),
     supabaseAdmin.from("event_results").select("entry_id, height, day, r1_faults, r1_status, r1_time, r2_faults, r2_status, r2_time").eq("event_id", event.id),
     supabaseAdmin.from("event_submissions").select("id").eq("event_id", event.id),
   ]);

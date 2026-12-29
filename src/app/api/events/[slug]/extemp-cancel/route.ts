@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { defaultFormatForHeight } from "@/lib/scoring/portal";
 import { buildClassStatusMap, dayStarted } from "@/lib/events/locks";
 import { normalizeConfig } from "@/lib/events/config";
 import { resultsByKey, resultFor, isResolved, type CountResult } from "@/lib/events/classCounts";
@@ -106,7 +107,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       blocked.push(`${e.rider_name} (${e.height}) — sin participación en ${activeDay}`);
       continue;
     }
-    if (isResolved(resultFor(resByKey, e, activeDay))) {
+    if (isResolved(resultFor(resByKey, e, activeDay), defaultFormatForHeight(e.height))) {
       blocked.push(`${e.rider_name} (${e.height} ${activeDay}) — ya tiene resultado`);
       continue;
     }

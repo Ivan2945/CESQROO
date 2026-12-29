@@ -86,30 +86,43 @@ export default function ExportClient({
   const downloadResults = (list: string[], label: string) =>
     download(`/api/events/${eventSlug}/results-xlsx`, { days: list }, `${eventName} - ${label} - Resultados.xlsx`);
 
+  const downloadDetail = (list: string[], label: string) =>
+    download(
+      `/api/events/${eventSlug}/export-pdf`,
+      { day: list[0], days: list, list: "detalle" },
+      `${eventName} - ${label} - Resultados con tiempos y faltas.pdf`
+    );
+
   const totalForDay = order.reduce((n, h) => n + (countsForDay.get(h) ?? 0), 0);
+
+  const card = "rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900";
+  const heading = "font-semibold text-slate-900 dark:text-white";
+  const hint = "mt-1 text-xs text-slate-500 dark:text-slate-400";
+  const primary = "rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60";
+  const secondary =
+    "rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800";
 
   return (
     <div className="mx-auto max-w-2xl">
       <Link href={backHref} className="text-sm text-blue-600 dark:text-blue-400">
         ← Volver al evento
       </Link>
-      <h2 className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">Exportar Listas/Resultados</h2>
-      <p className="mb-5 text-sm text-slate-500 dark:text-slate-400">
-        {eventName} · genera Listas de Impresión, Público, Resultados y Stewarding para el día elegido.
-      </p>
+      <h2 className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">Exportar</h2>
+      <p className="mb-5 text-sm text-slate-500 dark:text-slate-400">{eventName}</p>
 
       {error && (
-        <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800">
+        <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
           {error}
         </div>
       )}
 
-      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-        <label className="mb-1.5 block text-sm font-semibold text-slate-700">Día</label>
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <label className="text-sm font-semibold text-slate-700 dark:text-slate-200" htmlFor="export-day">Día</label>
         <select
+          id="export-day"
           value={day}
           onChange={(e) => setDay(e.target.value)}
-          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100 dark:border-slate-600 dark:bg-slate-800 dark:text-white dark:focus:ring-blue-900"
         >
           {days.map((d) => (
             <option key={d} value={d}>
@@ -117,88 +130,67 @@ export default function ExportClient({
             </option>
           ))}
         </select>
+        <span className="text-xs text-slate-500 dark:text-slate-400">
+          {busy ? "Generando…" : `${totalForDay} participación(es) este día`}
+        </span>
+      </div>
 
-        <p className="mt-6 text-xs text-slate-500">
-          El orden de las pruebas se define en la configuración del evento. {totalForDay} participación(es) este día.
-        </p>
-
-        <div className="mt-6">
-          <button
-            onClick={generate}
-            disabled={busy || order.length === 0}
-            className="rounded-lg bg-blue-600 px-5 py-2.5 font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
-          >
-            {busy ? "Generando…" : "Excel (4 hojas)"}
-          </button>
-        </div>
-
-        <div className="mt-4">
-          <p className="mb-2 text-sm font-semibold text-slate-700 dark:text-slate-200">Resultados en Excel — una hoja por prueba</p>
-          <div className="flex flex-wrap gap-2">
-            <button
-              onClick={() => downloadResults([day], day)}
-              disabled={busy || !day}
-              className="rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-60 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-200 dark:hover:bg-emerald-900"
-            >
-              Resultados {day} (Excel)
+      <div className="space-y-4">
+        <section className={card}>
+          <h3 className={heading}>Resultados</h3>
+          <p className={hint}>Lugar, faltas y tiempos de cada ronda o fase. Las pruebas sin finalizar salen como “en progreso”.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button onClick={() => downloadDetail([day], day)} disabled={busy || !day} className={primary}>
+              PDF {day}
             </button>
             {days.length > 1 && (
-              <button
-                onClick={() => downloadResults(days, "Fin de semana")}
-                disabled={busy}
-                className="rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-60 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-200 dark:hover:bg-emerald-900"
-              >
-                Resultados fin de semana (Excel)
+              <button onClick={() => downloadDetail(days, "Fin de semana")} disabled={busy} className={primary}>
+                PDF fin de semana
+              </button>
+            )}
+            <button onClick={() => downloadResults([day], day)} disabled={busy || !day} className={secondary}>
+              Excel {day}
+            </button>
+            {days.length > 1 && (
+              <button onClick={() => downloadResults(days, "Fin de semana")} disabled={busy} className={secondary}>
+                Excel fin de semana
               </button>
             )}
           </div>
-        </div>
+        </section>
 
-        <div className="mt-4">
-          <p className="mb-2 text-sm font-semibold text-slate-700">PDF — una prueba por página (web / oficiales)</p>
-          <div className="flex flex-wrap gap-2">
-            <button
-              onClick={() => downloadPdf("results", "Resultados")}
-              disabled={busy || order.length === 0}
-              className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
-            >
-              Resultados (PDF)
-            </button>
-            <button
-              onClick={() => downloadPdf("steward", "Stewarding")}
-              disabled={busy || order.length === 0}
-              className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
-            >
-              Stewarding (PDF)
-            </button>
-            <button
-              onClick={() => downloadPdf("publico", "Publico")}
-              disabled={busy || order.length === 0}
-              className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
-            >
+        <section className={card}>
+          <h3 className={heading}>Listas para publicar</h3>
+          <p className={hint}>El orden de las pruebas se define en la configuración del evento.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button onClick={() => downloadPdf("publico", "Publico")} disabled={busy || order.length === 0} className={secondary}>
               Público (PDF)
             </button>
-          </div>
-
-          <p className="mb-2 mt-4 text-sm font-semibold text-slate-700">PDF — continuo (imprimir / pegar, ahorra papel)</p>
-          <div className="flex flex-wrap gap-2">
-            <button
-              onClick={() => downloadPdf("publico_continuo", "Publico continuo")}
-              disabled={busy || order.length === 0}
-              className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
-            >
+            <button onClick={() => downloadPdf("publico_continuo", "Publico continuo")} disabled={busy || order.length === 0} className={secondary}>
               Público continuo (PDF)
             </button>
-            <button
-              onClick={() => downloadPdf("master", "Master List")}
-              disabled={busy || order.length === 0}
-              className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
-            >
+            <button onClick={() => downloadPdf("master", "Master List")} disabled={busy || order.length === 0} className={secondary}>
               Master List (PDF)
             </button>
           </div>
-        </div>
-      </section>
+        </section>
+
+        <section className={card}>
+          <h3 className={heading}>Hojas de trabajo</h3>
+          <p className={hint}>Para llenar a mano: oficiales y stewards, una prueba por página.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button onClick={() => downloadPdf("results", "Hoja de resultados")} disabled={busy || order.length === 0} className={secondary}>
+              Hoja de resultados en blanco (PDF)
+            </button>
+            <button onClick={() => downloadPdf("steward", "Stewarding")} disabled={busy || order.length === 0} className={secondary}>
+              Stewarding (PDF)
+            </button>
+            <button onClick={generate} disabled={busy || order.length === 0} className={secondary}>
+              Excel (4 hojas)
+            </button>
+          </div>
+        </section>
+      </div>
     </div>
   );
 }

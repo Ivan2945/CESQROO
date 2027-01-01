@@ -4,6 +4,9 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabaseBrowser";
 import { homePathAction } from "@/app/actions/home";
 
+const input =
+  "w-full rounded-lg border border-slate-400 bg-white px-3 py-2 text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/30 dark:border-slate-500 dark:bg-slate-800 dark:text-slate-100";
+
 export default function LoginPage() {
 
   const [email, setEmail] = useState("");
@@ -52,7 +55,7 @@ export default function LoginPage() {
             type="email"
             autoComplete="email"
             required
-            style={{ width: "100%", padding: 8 }}
+            className={input}
           />
         </label>
 
@@ -64,7 +67,7 @@ export default function LoginPage() {
             type="password"
             autoComplete="current-password"
             required
-            style={{ width: "100%", padding: 8 }}
+            className={input}
           />
         </label>
 
